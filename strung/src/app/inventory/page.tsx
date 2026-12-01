@@ -390,46 +390,46 @@ export default function InventoryPage() {
           {/* Add form */}
           {showForm && (
             <div className="card fade-up stash-modal">
-              <button onClick={()=>setShowForm(false)} style={{position:'absolute',top:16,right:16,background:'none',border:'none',color:'var(--muted)',fontSize:'var(--fs-lead)',cursor:'pointer'}}>×</button>
+              <button type="button" aria-label="Close" onClick={()=>setShowForm(false)} style={{position:'absolute',top:16,right:16,background:'none',border:'none',color:'var(--muted)',fontSize:'var(--fs-lead)',cursor:'pointer'}}>×</button>
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20}}>
                 <h3 style={{fontFamily:'var(--font-display)',fontSize:'var(--fs-lg)',color:'var(--cream)'}}>Add {tab==='beads'?'Bead':'Finding'}</h3>
               </div>
               {tab==='beads' ? (
                 <div className="form-grid-3" style={{gap:16}}>
                   <div style={{gridColumn:'1/-1'}}>
-                    <label className="label">Name / Description</label>
-                    <input className="input-base" placeholder="e.g. Labradorite teardrop briolette"
+                    <label className="label" htmlFor="add-bead-name-description">Name / Description</label>
+                    <input id="add-bead-name-description" className="input-base" placeholder="e.g. Labradorite teardrop briolette"
                       value={beadForm.name||''} onChange={e=>setBeadForm(f=>({...f,name:e.target.value}))} />
                   </div>
                   <div>
-                    <label className="label">Type</label>
-                    <div style={{position:'relative'}}><select className="select-base" value={beadForm.type} onChange={e=>setBeadForm(f=>({...f,type:e.target.value as BeadItem['type']}))}>
+                    <label className="label" htmlFor="add-bead-type">Type</label>
+                    <div style={{position:'relative'}}><select id="add-bead-type" className="select-base" value={beadForm.type} onChange={e=>setBeadForm(f=>({...f,type:e.target.value as BeadItem['type']}))}>
                       {beadTypes.map(t=><option key={t} value={t}>{t}</option>)}
                     </select>{arrow}</div>
                   </div>
                   <div>
-                    <label className="label">Shape</label>
-                    <div style={{position:'relative'}}><select className="select-base" value={beadForm.shape||''} onChange={e=>setBeadForm(f=>({...f,shape:e.target.value}))}>
+                    <label className="label" htmlFor="add-bead-shape">Shape</label>
+                    <div style={{position:'relative'}}><select id="add-bead-shape" className="select-base" value={beadForm.shape||''} onChange={e=>setBeadForm(f=>({...f,shape:e.target.value}))}>
                       <option value="">Select shape</option>
                       {shapes.map(s=><option key={s} value={s}>{s}</option>)}
                     </select>{arrow}</div>
                   </div>
                   <div>
-                    <label className="label">Colour Name</label>
-                    <input className="input-base" placeholder="e.g. Steel blue"
+                    <label className="label" htmlFor="add-bead-colour-name">Colour Name</label>
+                    <input id="add-bead-colour-name" className="input-base" placeholder="e.g. Steel blue"
                       value={beadForm.colour||''} onChange={e=>setBeadForm(f=>({...f,colour:e.target.value}))} />
                   </div>
                   <div style={{gridColumn:'2/-1'}}>
-                    <label className="label">Hex</label>
+                    <label className="label" htmlFor="add-bead-hex">Hex</label>
                     <div style={{display:'flex',gap:8,alignItems:'center'}}>
                       <div style={{width:36,height:36,borderRadius:3,background:beadForm.hex||'#7a9ab8',border:'1px solid var(--border)',flexShrink:0}}/>
-                      <input className="input-base" style={{fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',padding:'6px 10px'}}
+                      <input id="add-bead-hex" className="input-base" style={{fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',padding:'6px 10px'}}
                         value={beadForm.hex||''} placeholder="#000000"
                         onChange={e=>setBeadForm(f=>({...f,hex:e.target.value}))} />
                     </div>
                   </div>
                   <div style={{gridColumn:'1/-1'}}>
-                    <label className="label" style={{marginBottom:10}}>Colour</label>
+                    <p className="label" style={{marginBottom:10}}>Colour</p>
                     {(()=>{
                       const hex = /^#[0-9a-fA-F]{6}$/.test(beadForm.hex||'') ? beadForm.hex! : '#7a9ab8'
                       const [h,s,l] = hexToHsl(hex)
@@ -460,7 +460,7 @@ export default function InventoryPage() {
                               </div>
                               <div style={{position:'relative',height:18}}>
                                 <div style={{position:'absolute',top:7,left:0,right:0,height:4,borderRadius:2,background:sl.bg}}/>
-                                <input type="range" className="colour-slider" min={sl.min} max={sl.max} value={sl.value}
+                                <input type="range" className="colour-slider" aria-label={sl.label} min={sl.min} max={sl.max} value={sl.value}
                                   onChange={e=>sl.onChange(+e.target.value)}/>
                               </div>
                             </div>
@@ -470,7 +470,7 @@ export default function InventoryPage() {
                     })()}
                     <div style={{display:'flex',flexWrap:'wrap',gap:7,marginBottom:6}}>
                       {beadColours.map(c=>(
-                        <button key={c.hex} type="button" title={c.name}
+                        <button key={c.hex} type="button" title={c.name} aria-label={c.name} aria-pressed={beadForm.hex===c.hex}
                           onClick={()=>setBeadForm(f=>({...f,hex:c.hex,colour:f.colour||c.name}))}
                           style={{
                             width:26,height:26,borderRadius:'50%',background:c.hex,
@@ -485,32 +485,32 @@ export default function InventoryPage() {
                     </p>
                   </div>
                   <div>
-                    <label className="label">Size</label>
-                    <div style={{position:'relative'}}><select className="select-base" value={beadForm.size||'small'} onChange={e=>setBeadForm(f=>({...f,size:e.target.value}))}>
+                    <label className="label" htmlFor="add-bead-size">Size</label>
+                    <div style={{position:'relative'}}><select id="add-bead-size" className="select-base" value={beadForm.size||'small'} onChange={e=>setBeadForm(f=>({...f,size:e.target.value}))}>
                       {beadSizes.map(s=><option key={s} value={s}>{s}</option>)}
                     </select>{arrow}</div>
                   </div>
                   <div>
-                    <label className="label">Quantity</label>
-                    <input className="input-base" type="number" min={1} value={beadForm.quantity ?? 1}
+                    <label className="label" htmlFor="add-bead-quantity">Quantity</label>
+                    <input id="add-bead-quantity" className="input-base" type="number" min={1} value={beadForm.quantity ?? 1}
                       onChange={e=>setBeadForm(f=>({...f,quantity:Number(e.target.value)}))} />
                   </div>
                   <div style={{gridColumn:'1/-1'}}>
-                    <label className="label">Notes (optional)</label>
-                    <input className="input-base" placeholder="e.g. From Beadistry Supply Co, bought Nov 2024"
+                    <label className="label" htmlFor="add-bead-notes-optional">Notes (optional)</label>
+                    <input id="add-bead-notes-optional" className="input-base" placeholder="e.g. From Beadistry Supply Co, bought Nov 2024"
                       value={beadForm.notes||''} onChange={e=>setBeadForm(f=>({...f,notes:e.target.value}))} />
                   </div>
                 </div>
               ) : (
                 <div className="form-grid-3" style={{gap:16}}>
                   <div style={{gridColumn:'1/-1'}}>
-                    <label className="label">Name / Description</label>
-                    <input className="input-base" placeholder="e.g. 20mm silver hoop ear wire"
+                    <label className="label" htmlFor="add-finding-name-description">Name / Description</label>
+                    <input id="add-finding-name-description" className="input-base" placeholder="e.g. 20mm silver hoop ear wire"
                       value={findingForm.name||''} onChange={e=>setFindingForm(f=>({...f,name:e.target.value}))} />
                   </div>
                   <div>
-                    <label className="label">Type</label>
-                    <div style={{position:'relative'}}><select className="select-base" value={findingForm.type} onChange={e=>setFindingForm(f=>({...f,type:e.target.value as FindingItem['type']}))}>
+                    <label className="label" htmlFor="add-finding-type">Type</label>
+                    <div style={{position:'relative'}}><select id="add-finding-type" className="select-base" value={findingForm.type} onChange={e=>setFindingForm(f=>({...f,type:e.target.value as FindingItem['type']}))}>
                       {findingTypes.map(t=><option key={t} value={t}>{t === 'statement_component' ? '★ Statement / Chandelier piece' : t.replace(/_/g,' ')}</option>)}
                     </select>{arrow}</div>
                     {findingForm.type === 'statement_component' && (
@@ -521,24 +521,24 @@ export default function InventoryPage() {
                     )}
                   </div>
                   <div>
-                    <label className="label">Metal</label>
-                    <div style={{position:'relative'}}><select className="select-base" value={findingForm.metal} onChange={e=>setFindingForm(f=>({...f,metal:e.target.value as FindingItem['metal']}))}>
+                    <label className="label" htmlFor="add-finding-metal">Metal</label>
+                    <div style={{position:'relative'}}><select id="add-finding-metal" className="select-base" value={findingForm.metal} onChange={e=>setFindingForm(f=>({...f,metal:e.target.value as FindingItem['metal']}))}>
                       {metals.map(m=><option key={m} value={m}>{m.replace(/_/g,' ')}</option>)}
                     </select>{arrow}</div>
                   </div>
                   <div>
-                    <label className="label">Size / Gauge</label>
-                    <input className="input-base" placeholder="e.g. 21g, 6mm, 0.8mm"
+                    <label className="label" htmlFor="add-finding-size-gauge">Size / Gauge</label>
+                    <input id="add-finding-size-gauge" className="input-base" placeholder="e.g. 21g, 6mm, 0.8mm"
                       value={findingForm.size||''} onChange={e=>setFindingForm(f=>({...f,size:e.target.value}))} />
                   </div>
                   <div>
-                    <label className="label">Quantity</label>
-                    <input className="input-base" type="number" min={1} value={findingForm.quantity ?? 1}
+                    <label className="label" htmlFor="add-finding-quantity">Quantity</label>
+                    <input id="add-finding-quantity" className="input-base" type="number" min={1} value={findingForm.quantity ?? 1}
                       onChange={e=>setFindingForm(f=>({...f,quantity:Number(e.target.value)}))} />
                   </div>
                   <div style={{gridColumn:'1/-1'}}>
-                    <label className="label">Notes (optional)</label>
-                    <input className="input-base" placeholder="e.g. Sterling silver, bought from Etsy"
+                    <label className="label" htmlFor="add-finding-notes-optional">Notes (optional)</label>
+                    <input id="add-finding-notes-optional" className="input-base" placeholder="e.g. Sterling silver, bought from Etsy"
                       value={findingForm.notes||''} onChange={e=>setFindingForm(f=>({...f,notes:e.target.value}))} />
                   </div>
                 </div>
@@ -588,7 +588,7 @@ export default function InventoryPage() {
                   </p>
                   {reviewBeads.length>0 && (
                     <div style={{marginBottom:18}}>
-                      <label className="label" style={{marginBottom:8}}>Beads</label>
+                      <p className="label" style={{marginBottom:8}}>Beads</p>
                       <div style={{display:'flex',flexDirection:'column',gap:8}}>
                         {reviewBeads.map((b,i)=>(
                           <div key={i} className="stash-row">
@@ -599,11 +599,11 @@ export default function InventoryPage() {
                                 {b.confidence==='unsure'?'? unsure':'~ likely'}
                               </span>
                             )}
-                            <input className="input-base" style={{width:130,padding:'6px 10px',fontSize:'var(--fs-sm)'}} placeholder="Colour"
+                            <input className="input-base" style={{width:130,padding:'6px 10px',fontSize:'var(--fs-sm)'}} placeholder="Colour" aria-label={`Colour of ${b.name}`}
                               value={b.colour||''} onChange={e=>updateReviewBead(i,{colour:e.target.value})}/>
                             <input className="input-base" type="number" min={1} style={{width:70,padding:'6px 10px',fontSize:'var(--fs-sm)'}}
-                              value={b.quantity ?? 1} onChange={e=>updateReviewBead(i,{quantity:Number(e.target.value)})}/>
-                            <button onClick={()=>removeReviewBead(i)} style={{background:'none',border:'none',color:'var(--muted2)',fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',cursor:'pointer',letterSpacing:'0.08em'}}
+                              aria-label={`Quantity of ${b.name}`} value={b.quantity ?? 1} onChange={e=>updateReviewBead(i,{quantity:Number(e.target.value)})}/>
+                            <button onClick={()=>removeReviewBead(i)} aria-label={`Remove ${b.name}`} style={{background:'none',border:'none',color:'var(--muted2)',fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',cursor:'pointer',letterSpacing:'0.08em'}}
                               onMouseEnter={e=>e.currentTarget.style.color='var(--rose)'} onMouseLeave={e=>e.currentTarget.style.color='var(--muted2)'}>× remove</button>
                           </div>
                         ))}
@@ -612,7 +612,7 @@ export default function InventoryPage() {
                   )}
                   {reviewFindings.length>0 && (
                     <div style={{marginBottom:18}}>
-                      <label className="label" style={{marginBottom:8}}>Findings</label>
+                      <p className="label" style={{marginBottom:8}}>Findings</p>
                       <div style={{display:'flex',flexDirection:'column',gap:8}}>
                         {reviewFindings.map((f,i)=>(
                           <div key={i} className="stash-row">
@@ -625,8 +625,8 @@ export default function InventoryPage() {
                               </span>
                             )}
                             <input className="input-base" type="number" min={1} style={{width:70,padding:'6px 10px',fontSize:'var(--fs-sm)'}}
-                              value={f.quantity ?? 1} onChange={e=>updateReviewFinding(i,{quantity:Number(e.target.value)})}/>
-                            <button onClick={()=>removeReviewFinding(i)} style={{background:'none',border:'none',color:'var(--muted2)',fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',cursor:'pointer',letterSpacing:'0.08em'}}
+                              aria-label={`Quantity of ${f.name}`} value={f.quantity ?? 1} onChange={e=>updateReviewFinding(i,{quantity:Number(e.target.value)})}/>
+                            <button onClick={()=>removeReviewFinding(i)} aria-label={`Remove ${f.name}`} style={{background:'none',border:'none',color:'var(--muted2)',fontFamily:'var(--font-mono)',fontSize:'var(--fs-xs)',cursor:'pointer',letterSpacing:'0.08em'}}
                               onMouseEnter={e=>e.currentTarget.style.color='var(--rose)'} onMouseLeave={e=>e.currentTarget.style.color='var(--muted2)'}>× remove</button>
                           </div>
                         ))}
@@ -722,37 +722,37 @@ export default function InventoryPage() {
                       <div>
                         <div className="blueprint-grid" style={{gap:10,marginBottom:12}}>
                           <div style={{gridColumn:'1/-1'}}>
-                            <label className="label">Name</label>
-                            <input className="input-base" value={(editForm as Partial<BeadItem>).name||''} onChange={e=>setEditForm(f=>({...f,name:e.target.value}))} />
+                            <label className="label" htmlFor="edit-bead-name">Name</label>
+                            <input id="edit-bead-name" className="input-base" value={(editForm as Partial<BeadItem>).name||''} onChange={e=>setEditForm(f=>({...f,name:e.target.value}))} />
                           </div>
                           <div>
-                            <label className="label">Colour</label>
-                            <input className="input-base" value={(editForm as Partial<BeadItem>).colour||''} onChange={e=>setEditForm(f=>({...f,colour:e.target.value}))} />
+                            <label className="label" htmlFor="edit-bead-colour">Colour</label>
+                            <input id="edit-bead-colour" className="input-base" value={(editForm as Partial<BeadItem>).colour||''} onChange={e=>setEditForm(f=>({...f,colour:e.target.value}))} />
                           </div>
                           <div>
-                            <label className="label">Hex</label>
+                            <label className="label" htmlFor="edit-bead-hex">Hex</label>
                             <div style={{display:'flex',gap:6,alignItems:'center'}}>
-                              <input type="color" value={(editForm as Partial<BeadItem>).hex||'#7a9ab8'} onChange={e=>setEditForm(f=>({...f,hex:e.target.value}))}
+                              <input id="edit-bead-hex" type="color" value={(editForm as Partial<BeadItem>).hex||'#7a9ab8'} onChange={e=>setEditForm(f=>({...f,hex:e.target.value}))}
                                 style={{width:38,height:32,border:'1px solid var(--border)',background:'none',cursor:'pointer',padding:2}} />
                               <span className="mono" style={{fontSize:'var(--fs-3xs)',color:'var(--muted)'}}>{(editForm as Partial<BeadItem>).hex}</span>
                             </div>
                           </div>
                           <div>
-                            <label className="label">Size</label>
+                            <label className="label" htmlFor="edit-bead-size">Size</label>
                             <div style={{position:'relative'}}>
-                              <select className="select-base" value={(editForm as Partial<BeadItem>).size||''} onChange={e=>setEditForm(f=>({...f,size:e.target.value}))}>
+                              <select id="edit-bead-size" className="select-base" value={(editForm as Partial<BeadItem>).size||''} onChange={e=>setEditForm(f=>({...f,size:e.target.value}))}>
                                 {beadSizes.map(s=><option key={s} value={s}>{s}</option>)}
                               </select>
                               {arrow}
                             </div>
                           </div>
                           <div>
-                            <label className="label">Quantity</label>
-                            <input className="input-base" type="number" min={1} value={(editForm as Partial<BeadItem>).quantity ?? 0} onChange={e=>setEditForm(f=>({...f,quantity:Number(e.target.value)}))} />
+                            <label className="label" htmlFor="edit-bead-quantity">Quantity</label>
+                            <input id="edit-bead-quantity" className="input-base" type="number" min={1} value={(editForm as Partial<BeadItem>).quantity ?? 0} onChange={e=>setEditForm(f=>({...f,quantity:Number(e.target.value)}))} />
                           </div>
                           <div style={{gridColumn:'1/-1'}}>
-                            <label className="label">Notes</label>
-                            <input className="input-base" value={(editForm as Partial<BeadItem>).notes||''} onChange={e=>setEditForm(f=>({...f,notes:e.target.value}))} />
+                            <label className="label" htmlFor="edit-bead-notes">Notes</label>
+                            <input id="edit-bead-notes" className="input-base" value={(editForm as Partial<BeadItem>).notes||''} onChange={e=>setEditForm(f=>({...f,notes:e.target.value}))} />
                           </div>
                         </div>
                         <div style={{display:'flex',gap:8}}>
@@ -805,38 +805,38 @@ export default function InventoryPage() {
                       <div>
                         <div className="blueprint-grid" style={{gap:10,marginBottom:12}}>
                           <div style={{gridColumn:'1/-1'}}>
-                            <label className="label">Name</label>
-                            <input className="input-base" value={(editForm as Partial<FindingItem>).name||''} onChange={e=>setEditForm(fm=>({...fm,name:e.target.value}))} />
+                            <label className="label" htmlFor="edit-finding-name">Name</label>
+                            <input id="edit-finding-name" className="input-base" value={(editForm as Partial<FindingItem>).name||''} onChange={e=>setEditForm(fm=>({...fm,name:e.target.value}))} />
                           </div>
                           <div>
-                            <label className="label">Type</label>
+                            <label className="label" htmlFor="edit-finding-type">Type</label>
                             <div style={{position:'relative'}}>
-                              <select className="select-base" value={(editForm as Partial<FindingItem>).type||''} onChange={e=>setEditForm(fm=>({...fm,type:e.target.value as FindingItem['type']}))}>
+                              <select id="edit-finding-type" className="select-base" value={(editForm as Partial<FindingItem>).type||''} onChange={e=>setEditForm(fm=>({...fm,type:e.target.value as FindingItem['type']}))}>
                                 {findingTypes.map(t=><option key={t} value={t}>{t.replace(/_/g,' ')}</option>)}
                               </select>
                               {arrow}
                             </div>
                           </div>
                           <div>
-                            <label className="label">Metal</label>
+                            <label className="label" htmlFor="edit-finding-metal">Metal</label>
                             <div style={{position:'relative'}}>
-                              <select className="select-base" value={(editForm as Partial<FindingItem>).metal||''} onChange={e=>setEditForm(fm=>({...fm,metal:e.target.value as FindingItem['metal']}))}>
+                              <select id="edit-finding-metal" className="select-base" value={(editForm as Partial<FindingItem>).metal||''} onChange={e=>setEditForm(fm=>({...fm,metal:e.target.value as FindingItem['metal']}))}>
                                 {metals.map(m=><option key={m} value={m}>{m.replace(/_/g,' ')}</option>)}
                               </select>
                               {arrow}
                             </div>
                           </div>
                           <div>
-                            <label className="label">Size / Gauge</label>
-                            <input className="input-base" value={(editForm as Partial<FindingItem>).size||''} onChange={e=>setEditForm(fm=>({...fm,size:e.target.value}))} />
+                            <label className="label" htmlFor="edit-finding-size-gauge">Size / Gauge</label>
+                            <input id="edit-finding-size-gauge" className="input-base" value={(editForm as Partial<FindingItem>).size||''} onChange={e=>setEditForm(fm=>({...fm,size:e.target.value}))} />
                           </div>
                           <div>
-                            <label className="label">Quantity</label>
-                            <input className="input-base" type="number" min={1} value={(editForm as Partial<FindingItem>).quantity ?? 0} onChange={e=>setEditForm(fm=>({...fm,quantity:Number(e.target.value)}))} />
+                            <label className="label" htmlFor="edit-finding-quantity">Quantity</label>
+                            <input id="edit-finding-quantity" className="input-base" type="number" min={1} value={(editForm as Partial<FindingItem>).quantity ?? 0} onChange={e=>setEditForm(fm=>({...fm,quantity:Number(e.target.value)}))} />
                           </div>
                           <div style={{gridColumn:'1/-1'}}>
-                            <label className="label">Notes</label>
-                            <input className="input-base" value={(editForm as Partial<FindingItem>).notes||''} onChange={e=>setEditForm(fm=>({...fm,notes:e.target.value}))} />
+                            <label className="label" htmlFor="edit-finding-notes">Notes</label>
+                            <input id="edit-finding-notes" className="input-base" value={(editForm as Partial<FindingItem>).notes||''} onChange={e=>setEditForm(fm=>({...fm,notes:e.target.value}))} />
                           </div>
                         </div>
                         <div style={{display:'flex',gap:8}}>
