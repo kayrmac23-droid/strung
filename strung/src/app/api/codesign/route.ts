@@ -4,6 +4,7 @@ import { getUserFromRequest, getAuthenticatedClient } from '@/lib/auth'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { MODEL, CACHE_EPHEMERAL, getToken, parseBody, truncStr, streamTextResponse, withEffort } from '@/lib/apiRequest'
 import { sanitiseChatMessages } from '@/lib/chatMessages'
+import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
 import {
   TECHNIQUE_LIST_TEXT,
   TECHNIQUE_GLOSSARY,
@@ -86,6 +87,8 @@ export async function POST(req: NextRequest) {
 
   // Read the stash server-side rather than trusting a client-supplied copy.
   const supabase = getAuthenticatedClient(getToken(req))
+  const allowance = await checkDailyAllowance(supabase, user.id, 'codesign', DAILY_CAPS.codesign)
+  if (!allowance.allowed) return dailyCapReached('codesign')
   const [beadsRes, findingsRes] = await Promise.all([
     supabase.from('beads').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
     supabase.from('findings').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
@@ -129,5 +132,9 @@ export async function POST(req: NextRequest) {
     messages,
     cache_control: CACHE_EPHEMERAL,
   })
-  return streamTextResponse(stream, 'Codesign')
+  const res = await streamTextResponse(stream, 'Codesign')
+  // streamTextResponse has already pulled the first event, so a 200 means the
+  // model is answering; an upstream failure (502) does not spend the allowance.
+  if (res.ok) await recordDailyUse(supabase, user.id, 'codesign')
+  return res
 }

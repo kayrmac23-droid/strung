@@ -45,7 +45,10 @@ const dmMono = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Strung — Beaded Jewellery Design Studio',
+  // Every page is a client component and cannot export metadata, so each route
+  // folder has a small server layout.tsx that sets its title. Without them every
+  // tab read the same, which fails WCAG 2.4.2 (Page Titled).
+  title: { default: 'Strung — Beaded Jewellery Design Studio', template: '%s · Strung' },
   description: 'Design beaded jewellery with AI. Track your bead stash, generate design blueprints from your inventory, and learn the craft.',
 }
 

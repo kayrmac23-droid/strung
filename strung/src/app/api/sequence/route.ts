@@ -159,7 +159,16 @@ Rules:
       return NextResponse.json({ error: 'Palette too long — try again' }, { status: 502 })
     }
     const text = firstTextBlock(msg)
-    const result = normaliseSequenceResult(parseJsonLoose(text))
+    // Unparseable model output is an AI-side failure: 502, like an unusable
+    // palette below. It used to throw into the catch and answer 500.
+    let reply: unknown
+    try {
+      reply = parseJsonLoose(text)
+    } catch {
+      console.error('sequence error: unparseable model output:', text.slice(0, 300))
+      return NextResponse.json({ error: 'Generation failed. Please try again.' }, { status: 502 })
+    }
+    const result = normaliseSequenceResult(reply)
     if (!result) {
       console.error('sequence error: no usable palette in model output:', text.slice(0, 300))
       return NextResponse.json({ error: 'Generation failed. Please try again.' }, { status: 502 })

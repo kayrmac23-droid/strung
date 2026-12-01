@@ -202,3 +202,32 @@ export function makeUserContent(stash: string, request: string, retryFeedback?: 
   if (retryFeedback) blocks.push({ type: 'text', text: retryFeedback })
   return blocks
 }
+
+// ── Basic findings the maker is assumed to own ──────────────────────────────
+//
+// The prompt tells the model it may assume jump rings, ear wires, head pins,
+// clasps, crimps and plain wire without listing them in the stash, so the
+// stash check must not flag those. It used to test whether the component name
+// merely CONTAINED one of these words — and the list included bare "wire" — so
+// "wire-wrapped amethyst pendant", "crimp-end leather cord" or any invented
+// focal with "clasp" in its name skipped the stash check entirely. Now the
+// name has to END in the finding (its head noun), optionally plural, with any
+// trailing "(6mm)"-style detail ignored.
+
+const BASIC_FINDING_NOUNS = [
+  'jump ring', 'split ring', 'ear wire', 'earwire', 'ear hook', 'head pin', 'headpin', 'eye pin', 'eyepin',
+  'clasp', 'crimp', 'crimp bead', 'crimp tube', 'crimp cover', 'wire', 'beading wire', 'stringing wire',
+]
+
+const BASIC_FINDING_RE = new RegExp(
+  `(?:^|[\\s-])(?:${BASIC_FINDING_NOUNS.map((n) => n.replace(/ /g, '[\\s-]')).join('|')})(?:e?s)?$`,
+)
+
+export function isAssumedBasicFinding(item: string): boolean {
+  const name = item
+    .toLowerCase()
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/[.,;:]+$/, '')
+    .trim()
+  return name.length > 0 && BASIC_FINDING_RE.test(name)
+}

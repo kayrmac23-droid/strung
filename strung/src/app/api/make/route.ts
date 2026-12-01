@@ -6,12 +6,14 @@ import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { MODEL, getToken, firstTextBlock, truncStr, withEffort, logUsage } from '@/lib/apiRequest'
 import { ALLOWED_TECHNIQUES, isValidStyle, type Style } from '@/lib/designVocab'
 import { validateAssembly } from '@/lib/assembly'
+import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
 import {
   MAKE_SYSTEM,
   stashSummaryText,
   makeRequestText,
   makeUserContent,
   retryFeedbackText,
+  isAssumedBasicFinding,
   type TimeAvailable,
 } from '@/lib/makePrompt'
 
@@ -49,10 +51,6 @@ type StashFinding = {
 const VALID_PIECE_TYPES = ['earrings', 'necklace', 'bracelet', 'pendant', 'ring', 'anklet', 'any']
 const VALID_TIME: TimeAvailable[] = ['15min', '1hour', 'afternoon']
 
-// Loose terms that mark a component as a basic finding the maker is assumed to
-// own (the prompt tells the model to assume these), so they need not be in stash.
-const BASIC_FINDING_TERMS = ['jump ring', 'ear wire', 'earwire', 'head pin', 'headpin', 'eye pin', 'eyepin', 'clasp', 'crimp', 'beading wire', 'wire']
-
 // Validate a parsed design against the real stash. Returns a list of
 // human-readable violation strings (empty === valid).
 function validateDesign(design: unknown, beads: StashBead[], findings: StashFinding[]): string[] {
@@ -82,7 +80,7 @@ function validateDesign(design: unknown, beads: StashBead[], findings: StashFind
     const qty = Number(c.quantity) || 0
     if (owned.has(key)) {
       used.set(key, (used.get(key) ?? 0) + qty)
-    } else if (!BASIC_FINDING_TERMS.some((t) => key.includes(t))) {
+    } else if (!isAssumedBasicFinding(item)) {
       violations.push(`You used "${item}" which is not in the stash`)
     }
   }
@@ -182,22 +180,6 @@ export async function POST(req: NextRequest) {
   const isRefine = typeof adjustment === 'string' && adjustment.trim().length > 0
     && typeof previousDesign === 'object' && previousDesign !== null && !Array.isArray(previousDesign)
 
-  // Read the stash server-side (same queries as /api/inventory GET) rather
-  // than trusting a client-supplied copy.
-  const supabase = getAuthenticatedClient(getToken(req))
-  const [beadsRes, findingsRes] = await Promise.all([
-    supabase.from('beads').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
-    supabase.from('findings').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
-  ])
-  if (beadsRes.error || findingsRes.error) {
-    console.error('make stash load error:', beadsRes.error || findingsRes.error)
-    return NextResponse.json({ error: 'Could not load your stash' }, { status: 500 })
-  }
-  const beads = (beadsRes.data || []) as StashBead[]
-  const findings = (findingsRes.data || []) as StashFinding[]
-
-  const safeBeads = beads.map(b => ({ ...b, name: truncStr(b.name, 200), colour: truncStr(b.colour, 100), size: truncStr(b.size, 50), shape: truncStr(b.shape, 50) }))
-  const safeFindings = findings.map(f => ({ ...f, name: truncStr(f.name, 200), type: truncStr(f.type, 50), metal: truncStr(f.metal, 50), size: truncStr(f.size, 50) }))
   // The client sends display-cased values ("Earrings", "Necklace"); normalise
   // to lowercase so they match the allowlist (and the JSON schema's piece types).
   const pieceTypeNorm = typeof pieceType === 'string' ? pieceType.trim().toLowerCase() : ''
@@ -225,6 +207,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid time' }, { status: 400 })
   }
 
+  // Read the stash server-side (same queries as /api/inventory GET) rather
+  // than trusting a client-supplied copy — and only once the request has
+  // passed validation, which used to run after these two reads.
+  const supabase = getAuthenticatedClient(getToken(req))
+  const allowance = await checkDailyAllowance(supabase, user.id, 'make', DAILY_CAPS.make)
+  if (!allowance.allowed) return dailyCapReached('make')
+  const [beadsRes, findingsRes] = await Promise.all([
+    supabase.from('beads').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
+    supabase.from('findings').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(MAX_STASH_ROWS),
+  ])
+  if (beadsRes.error || findingsRes.error) {
+    console.error('make stash load error:', beadsRes.error || findingsRes.error)
+    return NextResponse.json({ error: 'Could not load your stash' }, { status: 500 })
+  }
+  const beads = (beadsRes.data || []) as StashBead[]
+  const findings = (findingsRes.data || []) as StashFinding[]
+
+  const safeBeads = beads.map(b => ({ ...b, name: truncStr(b.name, 200), colour: truncStr(b.colour, 100), size: truncStr(b.size, 50), shape: truncStr(b.shape, 50) }))
+  const safeFindings = findings.map(f => ({ ...f, name: truncStr(f.name, 200), type: truncStr(f.type, 50), metal: truncStr(f.metal, 50), size: truncStr(f.size, 50) }))
   const stashSummary = stashSummaryText(safeBeads, safeFindings)
   const requestText = makeRequestText({
     pieceType: pieceTypeNorm,
@@ -296,6 +297,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // One use per design handed back, however many attempts it took; a
+    // request that produced nothing does not spend the allowance.
+    await recordDailyUse(supabase, user.id, 'make')
     return NextResponse.json(design)
   } catch (e: unknown) {
     console.error('make error:', e)

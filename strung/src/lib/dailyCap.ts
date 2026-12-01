@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// Per-user daily ceiling on the one genuinely expensive call (image renders).
+// Per-user daily ceilings on the paid AI calls.
 //
 // `rateLimit()` is per serverless instance and resets whenever a fresh instance
 // spins up, so it stops a runaway loop but not a patient script on an open
@@ -8,7 +8,22 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 // across instances and deploys. Setup SQL lives in README.md → "Set up the
 // database".
 
-export const IMAGE_DAILY_CAP = 25
+// Image renders are the priciest call. The text routes had no daily ceiling at
+// all — only the per-instance burst limit — so one scripted account on an open
+// signup could run Claude calls around the clock. These sit well above what a
+// maker uses in a long session at the bench; they exist to bound a runaway
+// bill, not to ration normal use. Tune them here.
+export const DAILY_CAPS = {
+  image: 25,
+  make: 100,
+  codesign: 200,
+  identify: 60,
+  'parse-stash': 60,
+} as const
+
+export type DailyKind = keyof typeof DAILY_CAPS
+
+export const IMAGE_DAILY_CAP = DAILY_CAPS.image
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -63,9 +78,17 @@ export async function recordDailyUse(supabase: SupabaseClient, userId: string, k
   if (error) console.error('daily cap record failed:', error.message)
 }
 
-export function dailyCapReached(): Response {
+const CAP_MESSAGES: Record<DailyKind, string> = {
+  image: 'Daily preview limit reached — your designs are unaffected. Try again tomorrow.',
+  make: 'Daily design limit reached — your saved designs are unaffected. Try again tomorrow.',
+  codesign: 'Daily co-design limit reached — try again tomorrow.',
+  identify: 'Daily photo identification limit reached — you can still add beads by hand.',
+  'parse-stash': 'Daily list-parsing limit reached — you can still add beads by hand.',
+}
+
+export function dailyCapReached(kind: DailyKind = 'image'): Response {
   return new Response(
-    JSON.stringify({ error: 'Daily preview limit reached — your designs are unaffected. Try again tomorrow.' }),
+    JSON.stringify({ error: CAP_MESSAGES[kind] }),
     { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '3600' } },
   )
 }

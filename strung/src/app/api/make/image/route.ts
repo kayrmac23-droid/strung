@@ -15,6 +15,11 @@ const RATE_WINDOW_MS = 60_000
 
 const MAX_ASSEMBLY_CHARS = 5_000
 
+// A medium 1024px render normally lands well inside a minute. Without a
+// deadline a hung upstream held the function open until the platform killed
+// it, billing the whole time and leaving the maker on a spinner.
+const OPENAI_TIMEOUT_MS = 120_000
+
 function cleanComponents(v: unknown): { item: string; quantity: number; note: string }[] {
   if (!Array.isArray(v)) return []
   return v.slice(0, 50).flatMap((c) => {
@@ -153,6 +158,7 @@ export async function POST(req: NextRequest) {
         // not the deliverable.
         quality: 'medium',
       }),
+      signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
     })
 
     if (!res.ok) {
@@ -189,6 +195,10 @@ export async function POST(req: NextRequest) {
     const imageUrl = `data:image/png;base64,${b64}`
     return NextResponse.json({ imageUrl })
   } catch (e: unknown) {
+    if (e instanceof Error && e.name === 'TimeoutError') {
+      console.error('OpenAI image request timed out')
+      return NextResponse.json({ error: 'The image service took too long. Please try again.' }, { status: 502 })
+    }
     console.error('image route error:', e)
     return NextResponse.json({ error: 'Image generation failed' }, { status: 500 })
   }

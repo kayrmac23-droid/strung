@@ -1,10 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest, NextResponse } from 'next/server'
-import { getUserFromRequest } from '@/lib/auth'
+import { getUserFromRequest, getAuthenticatedClient } from '@/lib/auth'
+import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
 import { normaliseBead, normaliseFinding } from '@/lib/stashItems'
 import { parseJsonLoose } from '@/lib/colour'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
-import { MODEL, firstTextBlock, parseBody, withEffort, logUsage } from '@/lib/apiRequest'
+import { MODEL, firstTextBlock, getToken, parseBody, withEffort, logUsage } from '@/lib/apiRequest'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -30,6 +31,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Description too long' }, { status: 400 })
   }
   const safeText = text.trim()
+
+  const supabase = getAuthenticatedClient(getToken(req))
+  const allowance = await checkDailyAllowance(supabase, user.id, 'parse-stash', DAILY_CAPS['parse-stash'])
+  if (!allowance.allowed) return dailyCapReached('parse-stash')
 
   const prompt = `You are a jewellery stash parser for a beaded-jewellery studio app. A maker describes their bead stash in plain words. Extract every distinct bead and finding they mention.
 
@@ -67,7 +72,21 @@ Omit "shape" and "notes" when empty. Use an empty string for unknown "size". If 
       return NextResponse.json({ error: 'That description was too long to parse — try splitting it up' }, { status: 502 })
     }
     const rawText = firstTextBlock(response)
-    const parsed = parseJsonLoose(rawText) as { beads?: unknown; findings?: unknown }
+    // An unreadable reply is an AI-side failure (502), not a server fault. It
+    // used to throw into the catch below and answer 500 — and a reply of bare
+    // `null` parsed fine and then threw on `parsed.beads`.
+    let result: unknown
+    try {
+      result = parseJsonLoose(rawText)
+    } catch {
+      console.error('parse-stash error: unparseable model output:', rawText.slice(0, 300))
+      return NextResponse.json({ error: 'Could not read the AI response — try again' }, { status: 502 })
+    }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+      console.error('parse-stash error: model output is not an object:', rawText.slice(0, 300))
+      return NextResponse.json({ error: 'Could not read the AI response — try again' }, { status: 502 })
+    }
+    const parsed = result as { beads?: unknown; findings?: unknown }
     const beads = (Array.isArray(parsed.beads) ? parsed.beads : [])
       .slice(0, MAX_ITEMS_PER_LIST)
       .map(normaliseBead)
@@ -76,6 +95,7 @@ Omit "shape" and "notes" when empty. Use an empty string for unknown "size". If 
       .slice(0, MAX_ITEMS_PER_LIST)
       .map(normaliseFinding)
       .filter((f): f is NonNullable<ReturnType<typeof normaliseFinding>> => f !== null)
+    await recordDailyUse(supabase, user.id, 'parse-stash')
     return NextResponse.json({ beads, findings })
   } catch (e: unknown) {
     console.error('parse-stash error:', e)

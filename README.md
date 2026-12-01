@@ -73,7 +73,7 @@ Make, Co-design and Palette are three tabs of one tool (`MakeTabs`). On phones, 
 
 All AI routes use `claude-sonnet-5-5`. Images are downscaled client-side to 1568px JPEG before upload (Vercel caps request bodies at 4.5MB). The streaming routes wait for the first event before answering, so an upstream failure comes back as a `502` rather than a `200` with an empty body.
 
-Every API route is rate limited with an in-memory fixed window — keyed per user, or per IP for the public `/api/sequence` route — and returns `429` with a `Retry-After` header when the window is full. The AI routes allow 10–30 calls a minute (the image route is the tightest at 10); the plain CRUD routes allow 120. The limit is per serverless instance, so it's a first line of defence against runaway loops, not a strict global billing cap. The image route also has a real cross-instance cap — 25 renders per user per 24 hours, stored in Supabase (see the optional `usage_events` table below).
+Every API route is rate limited with an in-memory fixed window — keyed per user, or per IP for the public `/api/sequence` route — and returns `429` with a `Retry-After` header when the window is full. The AI routes allow 10–30 calls a minute (the image route is the tightest at 10); the plain CRUD routes allow 120. The limit is per serverless instance, so it's a first line of defence against runaway loops, not a strict global billing cap. Every paid AI route also has a real cross-instance daily cap per user (25 image renders, 100 designs, 200 co-design messages, 60 identifications, 60 parsed lists), stored in Supabase — see the `usage_events` table below. `/api/sequence` is public and has no user to count against; protect it with a Vercel Firewall rate-limit rule if it sees abuse.
 
 ---
 
@@ -169,9 +169,51 @@ create policy "builds_update_own"   on public.builds   for update using (auth.ui
 create policy "builds_delete_own"   on public.builds   for delete using (auth.uid() = user_id);
 ```
 
-#### Optional: daily image-render cap
+#### Recommended: data constraints
 
-`/api/make/image` (the one expensive call) is limited to 25 renders per user per 24 hours, counted in a small table so the limit holds across serverless instances. Without this table the cap is simply not enforced (the route logs `daily cap read failed (allowing)` and carries on), so run it once:
+The anon key and project URL ship to the browser, so any signed-in user can call Supabase's REST API directly with their own token. RLS keeps them to their own rows, but that path skips every check in `/api/inventory` and `/api/builds` (enums, hex format, quantity range, the design size cap) and every rate limit. These constraints hold the same line in the database. They mirror `cleanStashInput()` (`src/lib/stashItems.ts`) and `cleanBuildInput()` (`src/lib/builds.ts`) — change both together. The design cap is looser than the app's 100,000 characters because Postgres prints jsonb with extra spaces.
+
+```sql
+alter table public.beads
+  add constraint beads_name_len     check (btrim(name) <> '' and char_length(name) <= 200) not valid,
+  add constraint beads_type_enum    check (type in ('gemstone','crystal','glass','seed','metal','pearl','resin','other')) not valid,
+  add constraint beads_hex_format   check (hex ~* '^#[0-9a-f]{6}$') not valid,
+  add constraint beads_quantity     check (quantity between 0 and 99999) not valid,
+  add constraint beads_text_len     check (char_length(colour) <= 100 and char_length(size) <= 50
+                                           and char_length(coalesce(shape, '')) <= 50
+                                           and char_length(coalesce(notes, '')) <= 1000) not valid;
+
+alter table public.findings
+  add constraint findings_name_len   check (btrim(name) <> '' and char_length(name) <= 200) not valid,
+  add constraint findings_type_enum  check (type in ('ear_wire','head_pin','eye_pin','jump_ring','clasp','chain','wire','crimp','connector','statement_component','other')) not valid,
+  add constraint findings_metal_enum check (metal in ('silver','gold_filled','gold','copper','brass','oxidised','other')) not valid,
+  add constraint findings_quantity   check (quantity between 0 and 99999) not valid,
+  add constraint findings_text_len   check (char_length(coalesce(size, '')) <= 50
+                                            and char_length(coalesce(notes, '')) <= 1000) not valid;
+
+alter table public.builds
+  add constraint builds_title_len    check (btrim(title) <> '' and char_length(title) <= 200) not valid,
+  add constraint builds_design_shape check (jsonb_typeof(design) = 'object' and octet_length(design::text) <= 200000) not valid,
+  add constraint builds_status_enum  check (status in ('draft','in_progress','completed')) not valid,
+  add constraint builds_rating_enum  check (rating is null or rating in ('loved_it','good','could_be_better')) not valid,
+  add constraint builds_step_range   check (current_step between 0 and 10000) not valid,
+  add constraint builds_minutes      check (time_taken_minutes is null or time_taken_minutes between 0 and 525600) not valid,
+  add constraint builds_notes_len    check (char_length(coalesce(notes, '')) <= 5000) not valid;
+```
+
+`not valid` applies the checks to every new insert and update without failing on rows written before the app validated input. To find and fix those, then enforce on everything:
+
+```sql
+select id, hex, quantity from public.beads where hex !~* '^#[0-9a-f]{6}$' or quantity not between 0 and 99999;
+-- …fix any rows it returns, then for each constraint:
+alter table public.beads validate constraint beads_hex_format;
+```
+
+Until an old row is fixed, any edit to that row fails the check and the app reports "Database error".
+
+#### Optional (strongly recommended): daily AI caps
+
+Every paid AI route has a per-user ceiling over a rolling 24 hours, counted in a small table so it holds across serverless instances: 25 image renders, 100 designs, 200 co-design messages, 60 photo identifications and 60 parsed lists (`DAILY_CAPS` in `src/lib/dailyCap.ts`). Without this table the caps are simply not enforced (the route logs `daily cap read failed (allowing)` and carries on), so run it once:
 
 ```sql
 create table public.usage_events (
@@ -270,7 +312,7 @@ strung/
         │   ├── stash-colours.ts  # Bead + metal colour constants for the stash pickers
         │   ├── stashDecrement.ts # Plans per-row stash subtractions on build completion
         │   ├── referencePool.ts  # Loader + queries for the reference pool
-        │   ├── dailyCap.ts       # Cross-instance daily image cap (usage_events)
+        │   ├── dailyCap.ts       # Cross-instance daily AI caps (usage_events)
         │   └── rateLimit.ts      # In-memory per-instance rate limiter
         └── __tests__/
 ```

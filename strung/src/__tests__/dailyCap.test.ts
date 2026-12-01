@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
+import { checkDailyAllowance, recordDailyUse, dailyCapReached, DAILY_CAPS, IMAGE_DAILY_CAP } from '@/lib/dailyCap'
 import { withEffort, logUsage } from '@/lib/apiRequest'
 
 // Minimal stand-in for the query builder: select().eq().eq().gte() resolves to
@@ -86,5 +86,23 @@ describe('logUsage', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     expect(() => logUsage('x', undefined)).not.toThrow()
     expect(log).toHaveBeenCalledWith('ai-usage', JSON.stringify({ route: 'x', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, stop: null }))
+  })
+})
+
+describe('DAILY_CAPS', () => {
+  it('covers every paid AI route kind with a positive whole-number cap', () => {
+    expect(Object.keys(DAILY_CAPS).sort()).toEqual(['codesign', 'identify', 'image', 'make', 'parse-stash'])
+    for (const cap of Object.values(DAILY_CAPS)) expect(Number.isInteger(cap) && cap > 0).toBe(true)
+  })
+
+  it('keeps the image cap where the README documents it', () => {
+    expect(IMAGE_DAILY_CAP).toBe(25)
+    expect(DAILY_CAPS.image).toBe(IMAGE_DAILY_CAP)
+  })
+
+  it('names the feature that hit its cap', async () => {
+    expect((await dailyCapReached('make').json()).error).toMatch(/design/i)
+    expect((await dailyCapReached('identify').json()).error).toMatch(/identification/i)
+    expect((await dailyCapReached().json()).error).toMatch(/preview/i)
   })
 })
