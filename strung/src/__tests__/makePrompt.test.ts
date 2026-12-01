@@ -6,6 +6,7 @@ import {
   makeRequestText,
   makeUserContent,
   retryFeedbackText,
+  isAssumedBasicFinding,
 } from '@/lib/makePrompt'
 
 const bead = { name: 'Amazonite rounds', colour: 'blue-green', size: 'medium', quantity: 6, shape: 'round' }
@@ -107,5 +108,27 @@ describe('retryFeedbackText', () => {
     const text = retryFeedbackText(['not JSON'], null)
     expect(text).not.toContain('Your previous design was')
     expect(text.startsWith('Your previous design had these problems')).toBe(true)
+  })
+})
+
+describe('isAssumedBasicFinding', () => {
+  it('accepts names whose head noun is a basic finding', () => {
+    for (const name of [
+      'silver jump rings', 'Jump ring', 'gold-filled ear wires', 'earwires', 'ball-end head pins',
+      'lobster clasp', 'toggle clasps', 'crimp beads', 'crimps', 'crimp covers', '0.5mm silver wire',
+      'beading wire', 'silver jump rings (6mm)', 'Brass eye pins.',
+    ]) {
+      expect(isAssumedBasicFinding(name), name).toBe(true)
+    }
+  })
+
+  // These used to pass because they merely contained "wire", "clasp" or "crimp".
+  it('rejects components that only mention a finding word', () => {
+    for (const name of [
+      'wire-wrapped amethyst pendant', 'copper wire spiral', 'crimp-end leather cord',
+      'magnetic clasp charm', 'wireworks focal bead', 'clasped hands connector', 'amethyst rounds', '',
+    ]) {
+      expect(isAssumedBasicFinding(name), name).toBe(false)
+    }
   })
 })

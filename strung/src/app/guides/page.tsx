@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Nav from '@/components/Nav'
 import BeadIcon, { type BeadShape } from '@/components/BeadIcon'
@@ -72,6 +72,10 @@ export default function GuidesPage() {
   const [aiA, setAiA] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
   const [signedOut, setSignedOut] = useState(false)
+  // Aborted on unmount so leaving mid-answer stops the stream (and the model)
+  // instead of reading it to the end in the background.
+  const streamAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => streamAbort.current?.abort(), [])
 
   useEffect(() => {
     ;(async () => {
@@ -84,9 +88,11 @@ export default function GuidesPage() {
     if (!aiQ.trim()||aiLoading) return
     setAiLoading(true); setAiA('')
     const context = `Guide: "${active.title}", section: "${active.sections[section].heading}"`
+    const controller = new AbortController()
+    streamAbort.current = controller
     try {
       const res = await fetch('/api/advice', {
-        method:'POST', headers: await getAuthHeaders({ 'Content-Type':'application/json' }),
+        method:'POST', signal: controller.signal, headers: await getAuthHeaders({ 'Content-Type':'application/json' }),
         body: JSON.stringify({ question: aiQ, context }),
       })
       if (!res.ok) {
@@ -100,7 +106,7 @@ export default function GuidesPage() {
       }
       await readTextStream(res.body, setAiA)
       setAiQ('')
-    } catch { setAiA('Could not reach the advisor. Check your connection and try again.') }
+    } catch { if (!controller.signal.aborted) setAiA('Could not reach the advisor. Check your connection and try again.') }
     finally { setAiLoading(false) }
   }
 

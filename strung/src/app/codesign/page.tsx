@@ -143,6 +143,12 @@ export default function CoDesignPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // The reply in flight. Aborted on unmount: leaving the page mid-reply used to
+  // keep reading the stream in the background, so the route never saw the
+  // reader go away and the model kept generating (and billing) tokens nobody
+  // would read.
+  const streamAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => streamAbort.current?.abort(), [])
 
   useEffect(() => {
     ;(async () => {
@@ -253,9 +259,12 @@ export default function CoDesignPage() {
     setPendingImage(null)
     setLoading(true)
 
+    const controller = new AbortController()
+    streamAbort.current = controller
     try {
       const res = await fetch('/api/codesign', {
         method: 'POST',
+        signal: controller.signal,
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           // Error notices are shown in the chat but are not part of the
@@ -302,6 +311,7 @@ export default function CoDesignPage() {
       })
       if (bp) applyBlueprint(bp)
     } catch {
+      if (controller.signal.aborted) return
       setMessages(m => {
         const updated = [...m]
         updated[updated.length - 1] = { role: 'assistant', content: '', display: 'Could not reach the co-designer. Check your connection and try again.' }

@@ -1,10 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest } from 'next/server'
-import { getUserFromRequest } from '@/lib/auth'
+import { getUserFromRequest, getAuthenticatedClient } from '@/lib/auth'
+import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
 import { normaliseBead, normaliseFinding, itemConfidence } from '@/lib/stashItems'
 import { parseJsonLoose } from '@/lib/colour'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
-import { MODEL, parseBody, withEffort, logUsage } from '@/lib/apiRequest'
+import { MODEL, getToken, parseBody, withEffort, logUsage } from '@/lib/apiRequest'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -72,6 +73,10 @@ export async function POST(req: NextRequest) {
   }
   const resolvedMime = mediaType as ValidMime
 
+  const supabase = getAuthenticatedClient(getToken(req))
+  const allowance = await checkDailyAllowance(supabase, user.id, 'identify', DAILY_CAPS.identify)
+  if (!allowance.allowed) return dailyCapReached('identify')
+
   try {
     const response = await client.messages.create({
       model: MODEL,
@@ -122,6 +127,7 @@ export async function POST(req: NextRequest) {
         const finding = normaliseFinding(item)
         return finding ? [{ ...finding, confidence: itemConfidence(item) }] : []
       })
+    await recordDailyUse(supabase, user.id, 'identify')
     return Response.json({ beads, findings })
   } catch (e: unknown) {
     console.error('identify error:', e)
