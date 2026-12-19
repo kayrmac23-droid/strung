@@ -108,23 +108,27 @@ export const VALID_STYLES = [
 
 export type Style = (typeof VALID_STYLES)[number]
 
+// Each descriptor is the LOOK first (palette, finish, proportion, arrangement),
+// then "; e.g. " materials that suit it. The materials are illustrations only:
+// a style has to be reachable from whatever the maker owns, so naming one
+// material as required made a missing one read as a stash shortfall.
 export const STYLE_DESCRIPTIONS: Record<Style, string> = {
   vintage_brass:
-    'antiqued brass and copper, Czech pressed and Picasso glass, bead caps and filigree, warm opaque colour, short drops with a large focal',
+    'warm and antiqued — aged brass or copper tones, opaque warm colour, ornate detail, short drops with a large focal; e.g. Czech pressed or Picasso glass, filigree, bead caps',
   delicate_gold:
-    'gold-filled findings, small faceted gemstone rondelles, fine chain and tiny metal spacers, long slim lines, no ornament',
+    'fine and minimal — long slim lines, small beads, light chain, warm gold tone, no ornament; e.g. faceted gemstone rondelles, tiny metal spacers',
   bohemian:
-    'mixed metals, gemstone chips and irregular shapes, layered and asymmetric, earthy palette',
+    'layered and relaxed — asymmetric, earthy palette, irregular shapes, mixed textures, mixed metals allowed; e.g. gemstone chips, nuggets',
   crystal_sparkle:
-    'bicones and briolettes, bright silver or gold, heavily faceted and light-catching',
+    'bright and light-catching — heavily faceted surfaces, high shine, crisp silver or gold; e.g. bicones, briolettes',
   classic_elegant:
-    'faceted gemstones such as smoky quartz, citrine and pyrite, polished gold or silver, symmetric and balanced, one clear focal, refined proportions',
+    'refined and balanced — symmetric, one clear focal, polished finish, restrained palette; e.g. faceted smoky quartz, citrine, pyrite',
   earthy_natural:
-    'raw, tumbled or nugget stones such as labradorite, kyanite and jasper, knotted cord or leather, matte unpolished finishes, muted earth palette, irregular organic shapes',
+    'organic and grounded — matte or unpolished textures, muted earth palette, irregular shapes; e.g. raw or tumbled stone, knotted cord, leather',
   coastal:
-    'sea glass, turquoise, lapis and aquamarine, blues and soft aqua with white, bright silver, airy spacing with visible wire or chain between beads',
+    'light and airy — blues, aquas, sea greens and white, bright metal (silver suits it best), open spacing; e.g. sea glass, turquoise, lapis, aquamarine',
   modern_artisan:
-    'hammered or geometric metal components, a few bold stones rather than many small ones, asymmetric, matte or brushed finish, generous negative space',
+    'bold and pared back — asymmetric, few strong elements, matte or brushed finish, generous negative space; e.g. hammered or geometric metal, a single bold stone',
 }
 
 // Display labels for the style selector in the UI.
@@ -145,12 +149,12 @@ export function isValidStyle(style: string): style is Style {
 
 // The style is a firm constraint, but never a licence to invent materials —
 // the stash wins and any shortfall is reported instead of papered over.
-export const STYLE_OVERRIDE_RULE = `Buildability from the actual stash ALWAYS overrides the style. Never invent components to satisfy a style. If the stash cannot support the requested style, build the best piece the stash genuinely allows and say so plainly in materialsCheck.notes.`
+export const STYLE_OVERRIDE_RULE = `Buildability from the actual stash ALWAYS overrides the style. Never invent components to satisfy a style. The style is a look, not a materials list: the materials after "e.g." are examples only. Express the look through palette, finish, proportion and arrangement using whatever the stash holds; lacking an example material is not a shortfall. Only if nothing in the stash can reach the look (e.g. no blues or greens at all for coastal), build the best piece the stash genuinely allows and say so plainly in materialsCheck.notes.`
 
 // Prompt block for a chosen style, or an empty string when none was requested.
 export function styleConstraint(style: Style | ''): string {
   if (!style) return ''
-  return `STYLE (firm constraint — governs materials, palette, proportion and finish): ${style} — ${STYLE_DESCRIPTIONS[style]}
+  return `STYLE (firm constraint on the look — palette, finish, proportion and arrangement; materials named are examples): ${style} — ${STYLE_DESCRIPTIONS[style]}
 ${STYLE_OVERRIDE_RULE}`
 }
 

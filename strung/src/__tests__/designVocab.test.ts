@@ -52,6 +52,14 @@ describe('styleConstraint', () => {
     expect(block).toContain('materialsCheck.notes')
     expect(block).toMatch(/overrides the style/i)
   })
+
+  // A style is a look, not a shopping list: missing one example material must not read as a shortfall.
+  it('frames the style as a look with example materials, not required ones', () => {
+    const block = styleConstraint('coastal')
+    expect(block).not.toMatch(/governs materials/i)
+    expect(block).toMatch(/examples/i)
+    expect(block).toMatch(/never invent components/i)
+  })
 })
 
 describe('style metadata', () => {
@@ -67,6 +75,10 @@ describe('style metadata', () => {
     expect(VALID_STYLES).toEqual(
       expect.arrayContaining(['classic_elegant', 'earthy_natural', 'coastal', 'modern_artisan']),
     )
+  })
+
+  it('leads every descriptor with the look, then example materials', () => {
+    for (const s of VALID_STYLES) expect(STYLE_DESCRIPTIONS[s]).toMatch(/; e\.g\. /)
   })
 
   // The maker doesn't work with these; a style must never steer a design toward them.
