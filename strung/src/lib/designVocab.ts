@@ -95,7 +95,16 @@ export const ASSEMBLY_RULES = `ASSEMBLY — how the piece hangs together (the "a
     { "id": 3, "attachAt": "right", "repeat": 1, "elements": [{ "item": "freshwater pearls", "quantity": 3 }] } ] }
   Note the cabochon and pearls are strand elements hanging below; only the chandelier finding is the anchor.`
 
-export const VALID_STYLES = ['vintage_brass', 'delicate_gold', 'bohemian', 'crystal_sparkle'] as const
+export const VALID_STYLES = [
+  'vintage_brass',
+  'delicate_gold',
+  'bohemian',
+  'crystal_sparkle',
+  'classic_elegant',
+  'earthy_natural',
+  'coastal',
+  'modern_artisan',
+] as const
 
 export type Style = (typeof VALID_STYLES)[number]
 
@@ -108,6 +117,14 @@ export const STYLE_DESCRIPTIONS: Record<Style, string> = {
     'mixed metals, gemstone chips and irregular shapes, layered and asymmetric, earthy palette',
   crystal_sparkle:
     'bicones and briolettes, bright silver or gold, heavily faceted and light-catching',
+  classic_elegant:
+    'faceted gemstones such as smoky quartz, citrine and pyrite, polished gold or silver, symmetric and balanced, one clear focal, refined proportions',
+  earthy_natural:
+    'raw, tumbled or nugget stones such as labradorite, kyanite and jasper, knotted cord or leather, matte unpolished finishes, muted earth palette, irregular organic shapes',
+  coastal:
+    'sea glass, turquoise, lapis and aquamarine, blues and soft aqua with white, bright silver, airy spacing with visible wire or chain between beads',
+  modern_artisan:
+    'hammered or geometric metal components, a few bold stones rather than many small ones, asymmetric, matte or brushed finish, generous negative space',
 }
 
 // Display labels for the style selector in the UI.
@@ -116,6 +133,10 @@ export const STYLE_LABELS: Record<Style, string> = {
   delicate_gold: 'Delicate Gold',
   bohemian: 'Bohemian',
   crystal_sparkle: 'Crystal Sparkle',
+  classic_elegant: 'Classic Elegant',
+  earthy_natural: 'Earthy Natural',
+  coastal: 'Coastal',
+  modern_artisan: 'Modern Artisan',
 }
 
 export function isValidStyle(style: string): style is Style {

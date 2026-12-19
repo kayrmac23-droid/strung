@@ -62,6 +62,19 @@ describe('style metadata', () => {
       expect(STYLE_MENU).toContain(s)
     }
   })
+
+  it('offers the four added styles', () => {
+    expect(VALID_STYLES).toEqual(
+      expect.arrayContaining(['classic_elegant', 'earthy_natural', 'coastal', 'modern_artisan']),
+    )
+  })
+
+  // The maker doesn't work with these; a style must never steer a design toward them.
+  it('never calls for pearls, shells or wood', () => {
+    for (const s of VALID_STYLES) {
+      expect(STYLE_DESCRIPTIONS[s]).not.toMatch(/pearl|shell|wood|seed pod/i)
+    }
+  })
 })
 
 describe('metalColours', () => {

@@ -135,7 +135,7 @@ The Make page imports `VALID_STYLES` / `STYLE_LABELS` / `STYLE_DESCRIPTIONS` fro
 
 ## Design Reference Pool
 
-`src/data/referencePool.json` holds 157 tagged references from a Pinterest inspiration board, read through `src/lib/referencePool.ts`. It is **descriptive, not prescriptive** — it exists to widen the range Strung can draw on. The four styles in `designVocab.ts` remain the only firm aesthetic constraint; **never feed the pool to a design prompt as a style constraint**, and never let it narrow what the app will generate.
+`src/data/referencePool.json` holds 157 tagged references from a Pinterest inspiration board, read through `src/lib/referencePool.ts`. It is **descriptive, not prescriptive** — it exists to widen the range Strung can draw on. The eight styles in `designVocab.ts` remain the only firm aesthetic constraint; **never feed the pool to a design prompt as a style constraint**, and never let it narrow what the app will generate.
 
 149 records are tagged, 6 are tutorial graphics marked `status: 'excluded'`, and 2 are duplicate images marked `status: 'duplicate'` pointing at the record that carries the tags. Filter with `isTagged()` or use the pre-filtered `TAGGED_REFERENCES`.
 
