@@ -76,7 +76,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | `/api/inventory` | GET, POST, DELETE, PATCH | yes — 401 on all methods | CRUD for `beads` and `findings` tables. Writes go through `cleanStashInput()` in `src/lib/stashItems.ts` (enum, hex, quantity and length checks — rejects with 400 naming the field). GET answers 500 if either table read fails, never an empty stash |
 | `/api/make` | POST | yes — 401 | AI generates one design as structured JSON. Validates `pieceType` and `style` against allowlists (`style` is the firm aesthetic constraint; `mood` stays optional free text underneath it). Accepts `previousDesign` + `adjustment` for refinement, and `recentTitles` to avoid repeats. Retries once on a truncated, unparseable, wrongly shaped or stash-violating reply; 502 if neither attempt produced a design. Components not in the stash are allowed only when `isAssumedBasicFinding()` (`src/lib/makePrompt.ts`) says the name's head noun is a basic finding (jump ring, ear wire, clasp, crimp, wire…) — a name that merely contains one of those words is still checked |
 | `/api/make/image` | POST | yes — 401 | Builds an image prompt via Claude, calls OpenAI GPT Image 2 (`gpt-image-2`) |
-| `/api/builds` | GET, POST, DELETE, PATCH | yes — bare `GET` returns `[]` without auth, `GET ?id=` and all other methods 401 | CRUD for `builds` table. `GET ?id=` returns a single build, 404, or 401. Writes go through `cleanBuildInput()` in `src/lib/builds.ts`, which strips `design.imageUrl` and caps the design at 100KB |
+| `/api/builds` | GET, POST, DELETE, PATCH | yes — bare `GET` returns `[]` without auth, `GET ?id=` and all other methods 401 | CRUD for `builds` table. The list form returns only the design keys the Bench and Journal cards read (`BUILD_LIST_SELECT` / `toListBuild()` in `src/lib/builds.ts`) — add a key there if a card needs one. `GET ?id=` returns a single build whole, 404, or 401. Writes go through `cleanBuildInput()` in `src/lib/builds.ts`, which strips `design.imageUrl` and caps the design at 100KB |
 | `/api/sequence` | POST | **no** | Colour palette + bead sequence JSON. Validates `harmonyType` / `pieceType` against allowlists, sanitises `anchorFamily`, caps `beads` at 100. The model reply is shape-checked by `normaliseSequenceResult()` (`src/lib/sequenceResult.ts`) — 502 if no palette came back |
 | `/api/codesign` | POST | yes — 401 | Streaming co-design chat (Claude). The history is rebuilt by `sanitiseChatMessages()` (`src/lib/chatMessages.ts`): text and inline base64 images only, empty turns dropped, last turn must be the user's |
 | `/api/advice` | POST | yes — 401 | Streaming jewellery advice (Claude) |
@@ -236,6 +236,6 @@ Fonts are **self-hosted** via `next/font/local` from `src/app/fonts/` (latin-sub
 
 ## Known Constraints
 
-- **Vercel**: Root directory must be set to `strung/`. Do not add a `vercel.json` with a `builds` key.
+- **Vercel**: Root directory must be set to `strung/`. Do not add a `vercel.json` with a `builds` key. `vercel.json` pins functions to `syd1` because the Supabase project is in `ap-southeast-2`; Vercel's default (`iad1`) put a Pacific crossing on every query. Move both together.
 - **Next.js 15**: Components that use event handlers or browser APIs must have `'use client'` at the top.
 - All pages are `'use client'` React components.

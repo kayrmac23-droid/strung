@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getUserFromRequest, getAuthenticatedClient } from '@/lib/auth'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { getToken, parseBody, isUuid } from '@/lib/apiRequest'
-import { cleanBuildInput } from '@/lib/builds'
+import { cleanBuildInput, toListBuild, BUILD_LIST_SELECT } from '@/lib/builds'
 
 // Set well above the AI-route limits: the UI legitimately bursts this route —
 // decrementStash() is per-row and the journal loads/saves in quick succession —
@@ -52,14 +52,14 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await supabase
     .from('builds')
-    .select('*')
+    .select(BUILD_LIST_SELECT)
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
   if (error) {
     console.error('builds GET error:', error)
     return NextResponse.json({ error: 'Database error' }, { status: 500 })
   }
-  return NextResponse.json(data || [])
+  return NextResponse.json(((data ?? []) as unknown as Record<string, unknown>[]).map(toListBuild))
 }
 
 export async function POST(req: NextRequest) {

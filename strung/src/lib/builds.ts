@@ -102,3 +102,38 @@ export function cleanBuildInput(data: Record<string, unknown>, partial: boolean)
 
   return { ok: true, fields }
 }
+
+/**
+ * Columns for the list form of GET /api/builds.
+ *
+ * The list used to `select('*')`, so every Bench and Journal load pulled every
+ * design whole. Three rows saved before `storableDesign()` existed still held a
+ * ~2.7MB preview image each, which made that one response about 7.9MB. Naming
+ * the design keys the cards read means a stray large field can never travel
+ * with the list again. A page that needs the whole design uses `GET ?id=`.
+ */
+const LIST_DESIGN_KEYS = ['description', 'pieceType', 'difficulty', 'estimatedTime', 'components', 'steps'] as const
+
+const LIST_ROW_COLUMNS = [
+  'id', 'title', 'status', 'current_step', 'started_at', 'completed_at',
+  'time_taken_minutes', 'rating', 'notes', 'created_at',
+] as const
+
+export const BUILD_LIST_SELECT = [
+  ...LIST_ROW_COLUMNS,
+  ...LIST_DESIGN_KEYS.map((k) => `design_${k}:design->${k}`),
+].join(', ')
+
+/** Fold the aliased `design_*` columns back into the `design` object the pages read. */
+export function toListBuild(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of LIST_ROW_COLUMNS) out[k] = row[k]
+  const design: Record<string, unknown> = {}
+  for (const k of LIST_DESIGN_KEYS) {
+    const v = row[`design_${k}`]
+    // A key missing from the jsonb comes back null; leave it out, as it was.
+    if (v !== null && v !== undefined) design[k] = v
+  }
+  out.design = design
+  return out
+}
