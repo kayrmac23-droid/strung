@@ -337,4 +337,6 @@ npm test           # Vitest
 
 Deploys to Vercel. Set the project's **root directory** to `strung/`. Do not add a `vercel.json` with a `builds` key.
 
+`vercel.json` runs the functions in Sydney (`syd1`), next to the Supabase project (`ap-southeast-2`). If your database is in another region, change `regions` to match, or every query crosses an ocean.
+
 Set the same four environment variables in the Vercel project. The build itself needs none of them (CI builds with no env set), but every AI and data route fails at runtime without them. OpenAI's GPT image models also require organization verification on the OpenAI account before they can be called.
