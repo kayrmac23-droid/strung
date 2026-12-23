@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import Nav from '@/components/Nav'
+import Nav, { LearnTabs } from '@/components/Nav'
 
 const terms = [
   { term:'Bail', cat:'Finding', def:'A loop or connector at the top of a pendant through which a chain passes. Can be a simple jump ring, a fold-over bail, or a wire-wrapped loop.' },
@@ -58,6 +58,7 @@ export default function GlossaryPage() {
       <Nav />
       <main id="main" className="page-main">
         <div className="page-pad" style={{maxWidth:900,margin:'0 auto',paddingTop:52,paddingBottom:80}}>
+          <LearnTabs />
           <header style={{marginBottom:40}}>
             <p className="section-eyebrow fade-up">Reference</p>
             <h1 className="fade-up-1" style={{fontSize:'var(--fs-heading-lg)',color:'var(--cream)',fontFamily:'var(--font-display)',fontWeight:400,margin:'8px 0 10px'}}>Glossary</h1>

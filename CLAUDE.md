@@ -45,6 +45,8 @@ OPENAI_API_KEY=...          # required for GPT Image 2 image generation
 
 Supabase email/password auth. **Almost everything requires a session.** `/api/sequence` is the only route with no auth check — the Palette page is the one feature that fully works signed out. Every other route calls `getUserFromRequest(req)` and returns 401 when there is no user. The one exception is the **list** form of `/api/builds` GET, which returns `[]` so the journal can render an empty state signed out. `GET ?id=` is *not* an exception — it returns 401 with `'Sign in to open this build.'`, because it answers with a single object and returning `[]` there handed the build page an array where it expects an object; the page's `!record?.id` guard then reported a misleading "Build not found" instead of prompting a sign-in. Match the shape of the response to the shape of the request.
 
+**Password reset:** the Account page's "Forgot your password?" emails a link to `/auth/callback`. `takeRecoveryLink()` in `src/lib/supabase.ts` spots it (before the client strips the URL fragment), and the callback page or `Nav` — whichever page Supabase lands on — sends the maker to `/account?mode=reset`.
+
 Client-side, `getSession()` from `@/lib/authClient` checks auth state before save actions, and `getAuthHeaders()` attaches the bearer token. Pages that can render signed-out (e.g. `/make`) track a `signedOut` flag by checking for `res.status === 401` on their initial fetch.
 
 ## Pages
@@ -56,7 +58,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | `/bench` | Bench | Signed-in home — built only from the maker's own stash and builds. Redirects to `/` when signed out |
 | `/inventory` | Stash | Bead + findings ledger with colour-spectrum filter and detail panel (± quantity), photo identification, bulk text stash parsing |
 | `/make` | Make | AI design generator + refinement + GPT Image preview |
-| `/make/build/[id]` | — | Step-by-step build mode (no nav — its own bar and sticky Back/Next); optional stash decrement on completion |
+| `/make/build/[id]` | — | Step-by-step build mode (no nav — its own bar and sticky Back/Next); stash decrement once finished |
 | `/sequence` | Palette | Colour palette + repeating bead sequence generator |
 | `/codesign` | Co-Design | Conversational AI co-designer |
 | `/journal` | Journal | Saved and completed builds |
@@ -67,7 +69,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | `/calculator` | — | Bead count, wire length and approximate weight (`src/lib/beadMath.ts`). Under Learn; linked from the footer as "Bead math" |
 | `/not-found` | — | 404 |
 
-`Nav` has two variants. **Studio** (default): Bench · Stash · Make · Journal, with Learn (`/guides`, `/glossary`, `/calculator`) and the account avatar on the right; on phones the four destinations move to a fixed bottom tab bar. These studio links (and the tab bar) render **only when signed in**; signed out, the studio bar shows the public links instead, and while the session check is pending it shows the wordmark alone. **Public** (`<Nav variant="public" />`, landing and How it works): How it works · Sign in · Start free (`/account?mode=signup`). The labels never change; signed in, both link to `/bench`. Make covers three tools switched by `MakeTabs` (from `@/components/Nav`): Generate `/make`, Co-design `/codesign`, Palette `/sequence` — note `/sequence` is labelled **Palette**. Build mode renders no `Nav`; its `<main>` uses `page-main page-main--bare`.
+`Nav` has two variants. **Studio** (default): Bench · Stash · Make · Journal, with Learn (`/guides`, `/glossary`, `/calculator`, switched by `LearnTabs`) and the account avatar on the right; on phones the four destinations move to a fixed bottom tab bar and Learn stays in the top bar. Anything `position: sticky; bottom` on a studio page must clear `--tabbar-h` at ≤640px. These studio links (and the tab bar) render **only when signed in**; signed out, the studio bar shows the public links instead, and while the session check is pending it shows the wordmark alone. **Public** (`<Nav variant="public" />`, landing and How it works): How it works · Sign in · Start free (`/account?mode=signup`). The labels never change; signed in, both link to `/bench`. Make covers three tools switched by `MakeTabs` (from `@/components/Nav`): Generate `/make`, Co-design `/codesign`, Palette `/sequence` — note `/sequence` is labelled **Palette**. Build mode renders no `Nav`; its `<main>` uses `page-main page-main--bare`.
 
 ## API Routes
 
@@ -77,6 +79,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | `/api/make` | POST | yes — 401 | AI generates one design as structured JSON. Validates `pieceType` and `style` against allowlists (`style` is the firm aesthetic constraint; `mood` stays optional free text underneath it). Accepts `previousDesign` + `adjustment` for refinement, and `recentTitles` to avoid repeats. Retries once on a truncated, unparseable, wrongly shaped or stash-violating reply; 502 if neither attempt produced a design. Components not in the stash are allowed only when `isAssumedBasicFinding()` (`src/lib/makePrompt.ts`) says the name's head noun is a basic finding (jump ring, ear wire, clasp, crimp, wire…) — a name that merely contains one of those words is still checked |
 | `/api/make/image` | POST | yes — 401 | Builds an image prompt via Claude, calls OpenAI GPT Image 2 (`gpt-image-2`) |
 | `/api/builds` | GET, POST, DELETE, PATCH | yes — bare `GET` returns `[]` without auth, `GET ?id=` and all other methods 401 | CRUD for `builds` table. The list form returns only the design keys the Bench and Journal cards read (`BUILD_LIST_SELECT` / `toListBuild()` in `src/lib/builds.ts`) — add a key there if a card needs one. `GET ?id=` returns a single build whole, 404, or 401. Writes go through `cleanBuildInput()` in `src/lib/builds.ts`, which strips `design.imageUrl` and caps the design at 100KB |
+| `/api/builds/stash` | POST | yes — 401 | Takes a finished build's materials out of the stash, once. 409 if the build isn't finished. See Build Completion & Stash Decrement |
 | `/api/sequence` | POST | **no** | Colour palette + bead sequence JSON. Validates `harmonyType` / `pieceType` against allowlists, sanitises `anchorFamily`, caps `beads` at 100. The model reply is shape-checked by `normaliseSequenceResult()` (`src/lib/sequenceResult.ts`) — 502 if no palette came back |
 | `/api/codesign` | POST | yes — 401 | Streaming co-design chat (Claude). The history is rebuilt by `sanitiseChatMessages()` (`src/lib/chatMessages.ts`): text and inline base64 images only, empty turns dropped, last turn must be the user's |
 | `/api/advice` | POST | yes — 401 | Streaming jewellery advice (Claude) |
@@ -200,11 +203,23 @@ The canonical `CREATE TABLE` SQL — including the `user_id` column on every tab
 
 `builds.rating` is `text` (`loved_it` / `good` / `could_be_better`), not an integer.
 
+## Build Mode Progress
+
+Build mode is device-first: `src/lib/buildProgress.ts` writes each change to localStorage, the page shows it at once, and `syncBuild()` sends it (one request at a time per build; retried on `online` and every 20s). Never make a step change wait for the network. `withPending(build)` lays unsent changes over a server row — the Bench and Journal use it too, and send what is pending. A row the server says is `completed` is never reopened by an older pending step. A reload with no signal still fails: there is no service worker.
+
+`time_taken_minutes` is time at the bench, not finish minus start. `useBenchSession()` runs the clock (stops after 30 minutes without a touch; a silence over 15 minutes is a break) and holds the screen wake lock. Show it with `formatBenchTime()`.
+
+"Read up on …" links come from `guideHref()` in `src/lib/guideLinks.ts`, which maps each technique to a section of `src/data/guides.ts` by heading; a test fails if a heading is renamed without it.
+
+## Design Autosave
+
+Make and Co-design save every design to `builds` as a `draft` the moment it arrives, through `createDraftSaver()` (`src/lib/draftSaver.ts`). An adjustment updates the same row; a new design (or, in Co-design, a changed title or piece type) starts another. Make keeps the id in the URL (`/make?design=<id>`) so a refresh reopens it, and only clears the design on screen once its replacement has arrived.
+
 ## Build Completion & Stash Decrement
 
-When a build is marked complete, `/make/build/[id]` offers to subtract the materials used from the stash. It matches `design.components[].item` against bead and finding **names** using a trim + lowercase comparison, checking beads first, then findings. Unmatched components are skipped silently, and quantities are rounded to whole numbers and floor at 0.
+A finished build offers to subtract the materials used from the stash until it has been done (`builds.stash_updated_at`). `POST /api/builds/stash` matches `design.components[].item` against bead and finding **names** using a trim + lowercase comparison, checking beads first, then findings (`planStashDecrements()`). Rows that share a name are drained in order. Unmatched components are skipped, and quantities are rounded to whole numbers and floor at 0.
 
-This is deliberately best-effort — completion has already been persisted by the time it runs, so failures never undo it. Each PATCH's response is checked, though (`fetch` resolves on a 4xx/5xx), and the note says how many rows were updated, or that none matched — it used to report success regardless. Because matching is name-based, a design component whose wording drifts from the stash entry will simply not decrement. Keep that in mind before relying on stash counts being exact.
+The subtraction runs in one transaction in the `take_build_from_stash` database function (README SQL), which also sets `stash_updated_at` — so it happens once, all or nothing. Do not go back to one PATCH per row from the client. Because matching is name-based, a design component whose wording drifts from the stash entry will simply not decrement. Keep that in mind before relying on stash counts being exact.
 
 ## Styling Conventions
 

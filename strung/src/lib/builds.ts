@@ -137,3 +137,19 @@ export function toListBuild(row: Record<string, unknown>): Record<string, unknow
   out.design = design
   return out
 }
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/**
+ * `builds.design` is jsonb, so guard the two lists every page maps over: an
+ * older or hand-edited row degrades to "no steps", and one null entry can't
+ * throw during render.
+ */
+export function guardDesign(raw: unknown): Record<string, unknown> & { steps: Record<string, unknown>[]; components: Record<string, unknown>[] } {
+  const design = isRecord(raw) ? raw : {}
+  return {
+    ...design,
+    steps: Array.isArray(design.steps) ? design.steps.filter(isRecord) : [],
+    components: Array.isArray(design.components) ? design.components.filter(isRecord) : [],
+  }
+}

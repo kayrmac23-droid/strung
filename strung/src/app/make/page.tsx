@@ -12,6 +12,8 @@ import type { BeadItem, FindingItem } from '@/lib/supabase'
 import { getAuthHeaders, getSession } from '@/lib/authClient'
 import { VALID_STYLES, STYLE_LABELS, STYLE_DESCRIPTIONS, type Style } from '@/lib/designVocab'
 import type { Assembly } from '@/lib/assembly'
+import { guardDesign } from '@/lib/builds'
+import { createDraftSaver } from '@/lib/draftSaver'
 
 // The brief is a sentence (2026-10 redesign): "Make me a [piece] that feels
 // [mood], with [time] at the bench." Each underlined word cycles through its
@@ -72,6 +74,12 @@ function storable(d: Design & { imageUrl?: string }): Design {
   return rest
 }
 
+// Kept out of history: going Back from a design should leave Make, not step
+// through every design tried.
+function showInUrl(id: string | null) {
+  window.history.replaceState(null, '', id ? `/make?design=${encodeURIComponent(id)}` : '/make')
+}
+
 export default function MakePage() {
   const router = useRouter()
   const [beads, setBeads] = useState<BeadItem[]>([])
@@ -101,6 +109,20 @@ export default function MakePage() {
   // otherwise "Try another" while a render was in flight dropped the old
   // design's picture onto the new design.
   const imageRequest = useRef(0)
+  // Every design is saved to the journal as it arrives (see lib/draftSaver.ts),
+  // and its id goes in the URL so a refresh reopens it.
+  const [saver] = useState(createDraftSaver)
+  const [draft, setDraft] = useState<'saving' | 'saved' | 'failed'>('saving')
+  // The brief shown over a design that is still there to go back to.
+  const [editingBrief, setEditingBrief] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  // The brief the design on screen came from. "Change the brief" leaves the
+  // design in place, so an adjustment can't read the brief being edited.
+  const designBrief = useRef({ pieceType: '', style: '' as Style | '', mood: '', timeAvailable: '' })
+  // A save can finish after the maker has left; it must not touch the next page's URL.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   useEffect(() => {
     ;(async () => {
@@ -123,28 +145,87 @@ export default function MakePage() {
     })()
   }, [])
 
+  // Reopen the design named in the URL after a refresh.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('design')
+    if (!id) return
+    let live = true
+    ;(async () => {
+      setReopening(true)
+      try {
+        const res = await fetch(`/api/builds?id=${encodeURIComponent(id)}`, { headers: await getAuthHeaders() })
+        const record = await res.json().catch(() => null)
+        if (!live) return
+        // Gone, or already being built: that belongs to build mode, not here.
+        if (res.status === 401 || res.status === 404 || (res.ok && record?.status !== 'draft')) { showInUrl(null); return }
+        if (!res.ok) throw new Error('load failed')
+        saver.adopt(id)
+        setDesign(guardDesign(record.design) as unknown as Design)
+        setDraft('saved')
+      } catch {
+        if (live) setError('Couldn’t reopen your last design. It’s safe in your journal.')
+      } finally {
+        if (live) setReopening(false)
+      }
+    })()
+    return () => { live = false }
+  }, [saver])
+
+  async function keep(d: Design) {
+    setDraft('saving')
+    const { id, current } = await saver.save(storable(d))
+    if (!current || !mounted.current) return
+    setDraft(id ? 'saved' : 'failed')
+    if (id) showInUrl(id)
+  }
+
+  function closeDesign() {
+    saver.startNew()
+    setDesign(null); setEditingBrief(false); setError('')
+    imageRequest.current++
+    setImageLoading(false); setImageError('')
+    showInUrl(null)
+  }
+
+  async function discard() {
+    if (!design || discarding || saving || refining || loading) return
+    setDiscarding(true); setError('')
+    try {
+      const id = await saver.settledId()
+      if (id) {
+        const res = await fetch(`/api/builds?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: await getAuthHeaders() })
+        if (!res.ok) throw new Error('delete failed')
+      }
+      closeDesign()
+    } catch {
+      setError('Couldn’t discard this design. Try again, or remove it from your journal.')
+    } finally {
+      setDiscarding(false)
+    }
+  }
+
   async function generate() {
     // Not while a refine is in flight either: its reply would land after this
     // one and replace the new design with an adjusted copy of the old one.
     if (loading || refining) return
-    setLoading(true); setError(''); setDesign(null)
-    imageRequest.current++
-    setImageLoading(false); setImageError('')
+    setLoading(true); setError('')
+    const brief = { pieceType: pieceType === 'Any' ? '' : pieceType, style, mood, timeAvailable }
     try {
       const res = await fetch('/api/make', {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          pieceType: pieceType === 'Any' ? '' : pieceType,
-          style,
-          mood,
-          timeAvailable,
-          recentTitles,
-        }),
+        body: JSON.stringify({ ...brief, recentTitles }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || data.error) throw new Error(data.error || 'Generation failed — please try again.')
-      setDesign(data)
+      // Only now does the new design replace the old one, which keeps its own
+      // journal entry. Clearing it up front lost it whenever this call failed.
+      designBrief.current = brief
+      saver.startNew()
+      setDesign(data); setEditingBrief(false); setAdjustment('')
+      imageRequest.current++
+      setImageLoading(false); setImageError('')
+      keep(data)
       if (typeof data.title === 'string' && data.title) {
         setRecentTitles(prev => [data.title, ...prev.filter(t => t !== data.title)].slice(0, 5))
       }
@@ -166,10 +247,7 @@ export default function MakePage() {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          pieceType: pieceType === 'Any' ? '' : pieceType,
-          style,
-          mood,
-          timeAvailable,
+          ...designBrief.current,
           previousDesign,
           adjustment: adjustment.trim(),
         }),
@@ -178,6 +256,7 @@ export default function MakePage() {
       if (!res.ok || data.error) throw new Error(data.error || 'Adjustment failed — please try again.')
       setDesign(data)
       setAdjustment('')
+      keep(data)
       // The design changed, so a render still in flight belongs to the old one:
       // invalidate it (refine used to do this by starting a new render itself).
       imageRequest.current++
@@ -233,12 +312,16 @@ export default function MakePage() {
     if (!await getSession()) { setError('Sign in to save your designs.'); return }
     setSaving(true)
     try {
+      // Normally saved already. Saving again covers a save that failed, and a
+      // journal entry removed in another tab.
+      const { id } = await saver.save(storable(design))
+      if (!id) throw new Error('Couldn’t save this design, so the build didn’t start. Check your connection and try again.')
+      setDraft('saved')
       const res = await fetch('/api/builds', {
-        method: 'POST',
+        method: 'PATCH',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          title: design.title,
-          design: storable(design),
+          id,
           status: 'in_progress',
           current_step: 0,
           started_at: new Date().toISOString(),
@@ -249,31 +332,6 @@ export default function MakePage() {
       router.push(`/make/build/${build.id}`)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to start build')
-      setSaving(false)
-    }
-  }
-
-  async function saveForLater() {
-    // Saving mid-refine would store the design the maker is busy changing.
-    if (!design || saving || refining) return
-    if (!await getSession()) { setError('Sign in to save your designs.'); return }
-    setSaving(true)
-    try {
-      const res = await fetch('/api/builds', {
-        method: 'POST',
-        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          title: design.title,
-          design: storable(design),
-          status: 'draft',
-          current_step: 0,
-        }),
-      })
-      const build = await res.json().catch(() => ({}))
-      if (!res.ok || build.error) throw new Error(build.error || 'Failed to save')
-      router.push('/journal')
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to save')
       setSaving(false)
     }
   }
@@ -301,9 +359,10 @@ export default function MakePage() {
             </div>
           )}
 
-          {!design && !loading && (
+          {(!design || editingBrief) && !loading && !reopening && (
             <section aria-labelledby="brief-h" style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
               <h1 id="brief-h" className="sr-only">Make something</h1>
+              {design && <button type="button" className="link-under" style={{ alignSelf: 'flex-start' }} onClick={() => { setEditingBrief(false); setError('') }}>← Back to {design.title}</button>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <p className="display" style={{ fontSize: 'var(--fs-display-md)', lineHeight: 1.1, letterSpacing: '-.02em', color: 'var(--meta)', maxWidth: '20ch', textWrap: 'pretty' }}>
                   Make me{' '}
@@ -351,6 +410,12 @@ export default function MakePage() {
             </section>
           )}
 
+          {reopening && (
+            <div className="well" style={{ minHeight: 420, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <StrandLoader label="Reopening your design…" />
+            </div>
+          )}
+
           {loading && (
             <div className="well" style={{ minHeight: 420, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <StrandLoader label="Reading stash & designing…" />
@@ -365,7 +430,7 @@ export default function MakePage() {
             </p>
           )}
 
-          {design && (
+          {design && !loading && !editingBrief && (
             <section aria-labelledby="design-h" className="ss-up" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 760 }}>
@@ -380,7 +445,7 @@ export default function MakePage() {
                   <h2 id="design-h" className="display d-1" style={{ fontSize: 'var(--fs-display-xl)', lineHeight: .9 }}>{design.title}</h2>
                   <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 'var(--fs-intro)', lineHeight: 1.45, color: 'var(--text2)', maxWidth: '50ch' }}>{design.description}</p>
                 </div>
-                <button type="button" className="link-under" onClick={() => { setDesign(null); setError(''); imageRequest.current++; setImageLoading(false) }} disabled={saving || refining}>← Change the brief</button>
+                <button type="button" className="link-under" onClick={() => { setEditingBrief(true); setError('') }} disabled={saving || refining}>← Change the brief</button>
               </div>
 
               <div className="split" style={{ ['--min' as string]: '420px', gap: 2, alignItems: 'start' }}>
@@ -465,8 +530,15 @@ export default function MakePage() {
                       <button className="btn-primary" style={{ flex: '1 1 200px', padding: '16px 22px 15px' }} onClick={startBuilding} disabled={saving || refining}>
                         {saving ? <><span className="spinner" />Starting…</> : 'Start building →'}
                       </button>
-                      <button className="btn-outline" style={{ padding: '15px 18px' }} onClick={saveForLater} disabled={saving || refining}>Save</button>
-                      <button className="btn-outline" style={{ padding: '15px 18px' }} onClick={generate} disabled={loading || refining}>Try another</button>
+                      <button className="btn-outline" style={{ padding: '15px 18px' }} onClick={generate} disabled={loading || refining || saving}>Try another</button>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      <span role="status" style={{ fontSize: 'var(--fs-sm)', color: draft === 'failed' ? 'var(--ochre)' : 'var(--meta)' }}>
+                        {draft === 'saving' ? 'Saving to your journal…'
+                          : draft === 'saved' ? <>✓ Saved in <Link href="/journal" className="link-under">your journal</Link></>
+                          : <>Not saved yet. <button type="button" className="link-under" onClick={() => keep(design)} disabled={saving || refining}>Try again</button></>}
+                      </span>
+                      <button type="button" className="link-quiet link-quiet--danger" onClick={discard} disabled={discarding || saving || refining}>{discarding ? 'Discarding…' : 'Discard'}</button>
                     </div>
                     <div style={{ display: 'flex', gap: 6, paddingTop: 12, borderTop: '1px solid var(--seam)' }}>
                       <input
