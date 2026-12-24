@@ -11,6 +11,7 @@ import StrandLoader from '@/components/StrandLoader'
 import type { BeadItem, FindingItem } from '@/lib/supabase'
 import { getAuthHeaders, getSession } from '@/lib/authClient'
 import { VALID_STYLES, STYLE_LABELS, STYLE_DESCRIPTIONS, type Style } from '@/lib/designVocab'
+import { EMPTY_BRIEF, splitBrief, withBrief, type MakeBrief } from '@/lib/makeBrief'
 import type { Assembly } from '@/lib/assembly'
 import { guardDesign } from '@/lib/builds'
 import { createDraftSaver } from '@/lib/draftSaver'
@@ -119,7 +120,8 @@ export default function MakePage() {
   const [discarding, setDiscarding] = useState(false)
   // The brief the design on screen came from. "Change the brief" leaves the
   // design in place, so an adjustment can't read the brief being edited.
-  const designBrief = useRef({ pieceType: '', style: '' as Style | '', mood: '', timeAvailable: '' })
+  // Saved with each draft, so it survives a refresh too.
+  const designBrief = useRef<MakeBrief>(EMPTY_BRIEF)
   // A save can finish after the maker has left; it must not touch the next page's URL.
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -160,7 +162,16 @@ export default function MakePage() {
         if (res.status === 401 || res.status === 404 || (res.ok && record?.status !== 'draft')) { showInUrl(null); return }
         if (!res.ok) throw new Error('load failed')
         saver.adopt(id)
-        setDesign(guardDesign(record.design) as unknown as Design)
+        const { design: saved, brief } = splitBrief(guardDesign(record.design))
+        if (brief) {
+          designBrief.current = brief
+          // Put the sentence back too, so "Change the brief" starts from it.
+          if (pieceTypes.some(p => p.value === brief.pieceType)) setPieceType(brief.pieceType)
+          setStyle(brief.style)
+          if (moods.some(m => m.value === brief.mood)) setMood(brief.mood)
+          if (brief.timeAvailable) setTimeAvailable(brief.timeAvailable)
+        }
+        setDesign(saved as unknown as Design)
         setDraft('saved')
       } catch {
         if (live) setError('Couldn’t reopen your last design. It’s safe in your journal.')
@@ -173,7 +184,7 @@ export default function MakePage() {
 
   async function keep(d: Design) {
     setDraft('saving')
-    const { id, current } = await saver.save(storable(d))
+    const { id, current } = await saver.save(withBrief(storable(d), designBrief.current))
     if (!current || !mounted.current) return
     setDraft(id ? 'saved' : 'failed')
     if (id) showInUrl(id)

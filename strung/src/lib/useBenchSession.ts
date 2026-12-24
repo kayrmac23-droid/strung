@@ -44,11 +44,16 @@ export function useBenchSession(id: string | undefined, active: boolean, initial
       else if (clock.current.last - clock.current.touched >= IDLE_LIMIT_MS) lock?.release().catch(() => {})
     }
     const onTouch = () => move(true)
+    // Hiding closes the books at that moment; coming back then sees the whole
+    // absence as one gap, so one over BREAK_MS is a break.
     const onVisible = () => move(document.visibilityState === 'visible')
+    // Browsers can keep this timer running in a background tab. Ticking there
+    // would cut a long absence into short gaps that each count as work.
+    const onTick = () => { if (document.visibilityState !== 'hidden') move(false) }
     const onLeave = () => move(false)
 
     keepAwake()
-    const timer = setInterval(() => move(false), TICK_MS)
+    const timer = setInterval(onTick, TICK_MS)
     window.addEventListener('pointerdown', onTouch)
     window.addEventListener('keydown', onTouch)
     window.addEventListener('pagehide', onLeave)
