@@ -25,7 +25,7 @@ Signed in, home is the **Bench**: your stash on one thread, the build you're par
 | **How it works** (`/how-it-works`) | How it works | Public five-step explainer. Public pages only ever draw illustrative beads, never anyone's real stash. |
 | **Bench** (`/bench`) | Bench | Signed-in home, built only from your own data: the stash on one thread, the build in progress, beads running low (fewer than ten left), and saved ideas. |
 | **Stash** (`/inventory`) | Stash | A ledger of every bead and finding you own — name, type, colour, size, quantity — with a colour-spectrum filter and a detail panel with ± quantity. Photograph a tray of beads and Claude identifies every distinct group in the photo, or paste a plain-text description of your whole stash; either way you review the parsed items before saving. |
-| **Make** (`/make`) | Make | Write the brief as a sentence — piece, mood, style and how much time you have. Claude reads your stash and generates one complete, buildable design — components, colour story, and numbered steps — keeping techniques, difficulty, and metal-tone cohesion consistent (structural findings match the anchor's warm or cool tone family). Materials show need vs. have against your stash. Refine it in plain language, or try another. View it two ways: a **Diagram** — a deterministic SVG schematic that lays the design out in your stash's real colours, shapes and sizes, as a single strand or, for drops and chandeliers, a branched arrangement hanging from an anchor — or a **Render**, an AI image made only when you press "Render preview". Every design is saved to your journal as it arrives, so a refresh or a failed retry can't lose it; discard the ones you don't want. |
+| **Make** (`/make`) | Make | Write the brief as a sentence — piece, mood, style and how much time you have. Claude reads your stash and generates one complete, buildable design — components, colour story, and numbered steps — keeping techniques, difficulty, and metal-tone cohesion consistent (structural findings match the anchor's warm or cool tone family). Materials show need vs. have, worked out against your stash rather than taken from the AI: "All in stash" only when it is, with any assumed basics (clasps, crimps) named. Strung pieces show their estimated length from your bead sizes, and a strand that can't reach its length is sent back to the AI once to fix. Refine it in plain language, or try another. View it two ways: a **Diagram** — a deterministic SVG schematic that lays the design out in your stash's real colours, shapes and sizes, as the strand bead by bead with its repeat counts for necklaces, bracelets and anklets, or, for drops and chandeliers, a branched arrangement hanging from an anchor — or a **Render**, an AI image made only when you press "Render preview". Every design is saved to your journal as it arrives, so a refresh or a failed retry can't lose it; discard the ones you don't want. |
 | **Co-design** (`/codesign`) | Make → Co-design | Chat-based AI co-designer. Describe what you're imagining and build a full design together — with the same Diagram as Make and the same on-demand Render — then save it straight to your builds. |
 | **Palette** (`/sequence`) | Make → Palette | Choose a colour harmony, an anchor colour family, and a piece type. Claude returns a 3–5 colour palette, a repeating bead sequence with a pattern unit, a metal recommendation, and any close matches from your stash. "Daylight proof" lays the strand on calico for a colour check. |
 | **Build** (`/make/build/[id]`) | — | Step-by-step build mode with its own bar and sticky Back/Next. Tracks your current step, time at the bench, notes, and a rating. Steps work without a signal and sync later. A finished build offers to subtract its materials from your stash until you've done it (matched by name — see below). |
@@ -39,7 +39,7 @@ Make, Co-design and Palette are three tabs of one tool (`MakeTabs`). On phones, 
 
 **You need an account for almost everything.** The Palette page is the only feature that works fully signed out — every other AI and data route requires a session.
 
-**Stash decrement is name-based.** When a build is completed, each design component is matched to a stash bead or finding by exact name (trimmed, case-insensitive). A component whose wording drifts from your stash entry is skipped, so don't treat stash counts as exact.
+**Stash decrement is name-based.** When a build is completed, each design component is matched to a stash bead or finding by exact name (trimmed, case-insensitive). A component whose wording drifts from your stash entry is skipped, so don't treat stash counts as exact. Chain and wire come off by length when the stash item's size records one ("1m" becomes "55cm" after a 45cm cut); without a length they are left alone and named.
 
 ---
 
@@ -198,9 +198,11 @@ begin
     from jsonb_to_recordset(p_items) as i("table" text, id uuid, used integer)
    where i."table" = 'beads' and b.id = i.id and b.user_id = auth.uid();
 
+  -- size, when given, is what is left of a chain or wire cut by length.
   update public.findings f
-     set quantity = greatest(0, f.quantity - greatest(0, i.used))
-    from jsonb_to_recordset(p_items) as i("table" text, id uuid, used integer)
+     set quantity = greatest(0, f.quantity - greatest(0, i.used)),
+         size = coalesce(left(i.size, 50), f.size)
+    from jsonb_to_recordset(p_items) as i("table" text, id uuid, used integer, size text)
    where i."table" = 'findings' and f.id = i.id and f.user_id = auth.uid();
 
   return taken_at;
@@ -359,6 +361,8 @@ strung/
         │   ├── buildProgress.ts  # Build mode: progress kept on the device, synced later; bench clock
         │   ├── draftSaver.ts     # Saves each design to the journal as it is made
         │   ├── guideLinks.ts     # Technique → guide section links
+        │   ├── sequence.ts       # Strand sequence, length estimate and check
+        │   ├── stashCheck.ts     # Design vs. stash: need/have, assumed basics, chain by length
         │   ├── stashDecrement.ts # Plans per-row stash subtractions on build completion
         │   ├── referencePool.ts  # Loader + queries for the reference pool
         │   ├── dailyCap.ts       # Cross-instance daily AI caps (usage_events)

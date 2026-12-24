@@ -229,3 +229,49 @@ describe('Schematic — stash matching', () => {
     expect(fillOf(one('Deep red accent'), stash)).toBe('#aa0000')
   })
 })
+
+describe('Schematic — strand (sequence)', () => {
+  const strandBeads = [
+    { id: 's1', name: 'Garnet rondelle', colour: 'garnet', hex: '#6b1a24', shape: 'rondelle', size: 'small', quantity: 42 },
+    { id: 's2', name: 'Freshwater pearl', colour: 'cream', hex: '#e8e0d0', shape: 'round', size: 'medium', quantity: 18 },
+    { id: 's3', name: 'Matte black seed', colour: 'black', hex: '#1a1a1a', shape: 'round', size: 'seed', quantity: 400 },
+  ] as unknown as BeadItem[]
+  const necklace = {
+    pieceType: 'necklace',
+    components: [
+      { item: 'Garnet rondelle', quantity: 40, note: '' },
+      { item: 'Freshwater pearl', quantity: 18, note: '' },
+      { item: 'Matte black seed', quantity: 160, note: '' },
+    ],
+    sequence: {
+      lengthCm: 45,
+      segments: [
+        { repeat: 18, elements: [{ item: 'Garnet rondelle', quantity: 1 }, { item: 'Freshwater pearl', quantity: 1 }, { item: 'Garnet rondelle', quantity: 1 }, { item: 'Matte black seed', quantity: 8 }] },
+        { repeat: 1, elements: [{ item: 'Garnet rondelle', quantity: 4 }] },
+      ],
+    },
+  }
+
+  it('draws each segment with its repeat count, and a long run as one counted glyph', () => {
+    const { container } = render(<Schematic blueprint={necklace} beads={strandBeads} findings={[]} />)
+    const text = container.textContent ?? ''
+    expect(text).toContain('× 18')
+    expect(text).toContain('×8')
+    expect(text).toContain('×4')
+    expect(text).toMatch(/≈ \d+cm with clasp · target 45cm/)
+    expect(text).toMatch(/\d+–\d+cm by exact bead size · reaches the target/)
+  })
+
+  it('describes the whole strand for a screen reader', () => {
+    const { container } = render(<Schematic blueprint={necklace} beads={strandBeads} findings={[]} />)
+    const label = svgOf(container).getAttribute('aria-label') ?? ''
+    expect(label).toContain('18 times: 1 Garnet rondelle, 1 Freshwater pearl, 1 Garnet rondelle, 8 Matte black seed')
+    expect(label).toContain('target of 45cm')
+  })
+
+  it('keeps the single column for a necklace saved before sequences existed', () => {
+    const { container } = render(<Schematic blueprint={{ ...necklace, sequence: undefined }} beads={strandBeads} findings={[]} />)
+    expect(container.textContent).not.toContain('target 45cm')
+    expect(container.textContent).toContain('Freshwater pearl')
+  })
+})

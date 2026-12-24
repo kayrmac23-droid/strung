@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getUserFromRequest, getAuthenticatedClient } from '@/lib/auth'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { getToken, parseBody, isUuid } from '@/lib/apiRequest'
-import { planStashDecrements } from '@/lib/stashDecrement'
+import { planStash } from '@/lib/stashDecrement'
 
 const RATE_LIMIT = 30
 const RATE_WINDOW_MS = 60_000
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     supabase.from('builds').select('id, status, stash_updated_at, components:design->components')
       .eq('user_id', user.id).eq('id', body.id).maybeSingle(),
     supabase.from('beads').select('id, name, quantity').eq('user_id', user.id).order('created_at'),
-    supabase.from('findings').select('id, name, quantity').eq('user_id', user.id).order('created_at'),
+    supabase.from('findings').select('id, name, quantity, type, size').eq('user_id', user.id).order('created_at'),
   ])
   const readError = build.error || beads.error || findings.error
   if (readError) {
@@ -45,9 +45,9 @@ export async function POST(req: NextRequest) {
   }
 
   const components = Array.isArray(build.data.components) ? build.data.components : []
-  const targets = planStashDecrements(components, beads.data ?? [], findings.data ?? [])
+  const { targets, notCounted } = planStash(components, beads.data ?? [], findings.data ?? [])
   // Not marked as done: the maker may rename a stash item to match and retry.
-  if (targets.length === 0) return NextResponse.json({ updated: 0, stash_updated_at: null })
+  if (targets.length === 0) return NextResponse.json({ updated: 0, stash_updated_at: null, notCounted })
 
   const { data: takenAt, error } = await supabase
     .rpc('take_build_from_stash', { p_build_id: body.id, p_items: targets })
@@ -57,5 +57,5 @@ export async function POST(req: NextRequest) {
   }
   // Null: another tab got there between the read above and this call.
   if (!takenAt) return NextResponse.json({ updated: 0, stash_updated_at: new Date().toISOString(), already: true })
-  return NextResponse.json({ updated: targets.length, stash_updated_at: takenAt })
+  return NextResponse.json({ updated: targets.length, stash_updated_at: takenAt, notCounted })
 }

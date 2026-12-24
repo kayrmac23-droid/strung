@@ -6,6 +6,8 @@ import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { MODEL, getToken, firstTextBlock, truncStr, withEffort, logUsage } from '@/lib/apiRequest'
 import { ALLOWED_TECHNIQUES, isValidStyle, type Style } from '@/lib/designVocab'
 import { validateAssembly } from '@/lib/assembly'
+import { checkComponents, stashViolations } from '@/lib/stashCheck'
+import { validateSequence } from '@/lib/sequence'
 import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from '@/lib/dailyCap'
 import {
   MAKE_SYSTEM,
@@ -13,7 +15,6 @@ import {
   makeRequestText,
   makeUserContent,
   retryFeedbackText,
-  isAssumedBasicFinding,
   type TimeAvailable,
 } from '@/lib/makePrompt'
 
@@ -60,36 +61,10 @@ function validateDesign(design: unknown, beads: StashBead[], findings: StashFind
     steps?: unknown
   }
 
-  // Canonical stash: lowercased name -> owned quantity, plus display names.
-  const owned = new Map<string, number>()
-  const display = new Map<string, string>()
-  for (const b of [...beads, ...findings]) {
-    if (typeof b.name !== 'string' || !b.name.trim()) continue
-    const key = b.name.trim().toLowerCase()
-    owned.set(key, (owned.get(key) ?? 0) + (Number(b.quantity) || 0))
-    if (!display.has(key)) display.set(key, b.name)
-  }
-
-  const used = new Map<string, number>()
+  // What is short or not in the stash at all (src/lib/stashCheck.ts, the same
+  // check the Make and Co-design pages show). Chain and wire count by length.
   const components = Array.isArray(d.components) ? d.components : []
-  for (const raw of components) {
-    const c = (raw && typeof raw === 'object' ? raw : {}) as { item?: unknown; quantity?: unknown }
-    const item = typeof c.item === 'string' ? c.item.trim() : ''
-    if (!item) continue
-    const key = item.toLowerCase()
-    const qty = Number(c.quantity) || 0
-    if (owned.has(key)) {
-      used.set(key, (used.get(key) ?? 0) + qty)
-    } else if (!isAssumedBasicFinding(item)) {
-      violations.push(`You used "${item}" which is not in the stash`)
-    }
-  }
-  for (const [key, total] of used) {
-    const have = owned.get(key) ?? 0
-    if (total > have) {
-      violations.push(`You used ${total} of "${display.get(key) ?? key}" but only ${have} are owned`)
-    }
-  }
+  violations.push(...stashViolations(checkComponents(components, beads, findings)))
 
   const steps = Array.isArray(d.steps) ? d.steps : []
   for (const raw of steps) {
@@ -105,6 +80,9 @@ function validateDesign(design: unknown, beads: StashBead[], findings: StashFind
   // anchor must be a structural finding rather than a bead or drop (physical
   // sense uses the stash to classify each named component).
   violations.push(...validateAssembly(design, beads, findings))
+
+  // Strung pieces: the strand bead by bead, and whether it reaches its length.
+  violations.push(...validateSequence(design, beads, findings))
 
   return violations
 }

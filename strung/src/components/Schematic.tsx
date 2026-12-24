@@ -11,15 +11,17 @@ import {
   WRAP_ROW_GAP,
   type Assembly,
 } from '@/lib/assembly'
+import { checkStrand, formatRangeCm, midCm, type StrandCheck } from '@/lib/sequence'
 
 // A deterministic, buildable SVG diagram of a design — the counterpart to the
 // decorative AI render. Reads the design's element list, matches each element to
 // the maker's stash for real colour + shape, and lays them out.
 //
-// Two layouts: the single column (every design without an assembly field, and
-// anything with form "strand"), and the branched layout for drops and
-// chandeliers. Saved builds predate assembly entirely, so the single column
-// stays the default and is never conditional on assembly existing.
+// Three layouts: the branched layout for drops and chandeliers; the strand
+// layout for a necklace, bracelet or anklet that carries a sequence (the strand
+// bead by bead, with repeat counts); and the single column for everything else,
+// including every design saved before either field existed — so the single
+// column stays the default and is never conditional on either.
 
 const COL_X = 70 // x of the centre "wire"
 const LABEL_X = 104 // x where labels begin
@@ -434,6 +436,140 @@ function BranchedSchematic({ assembly, beads, findings, joinFor }: { assembly: A
   )
 }
 
+// --- Strand layout -----------------------------------------------------------
+//
+// One row per segment of the sequence, from one clasp end (top) to the other,
+// with the beads in order along a horizontal thread and the row's repeat count
+// at its end. A run of more than RUN_MAX of one bead draws as one glyph marked
+// "×12", so a 400-bead seed run still fits. The strand reads left to right, so
+// glyphs drawn for a vertical strand are turned a quarter: a rondelle sits thin
+// along the thread, as it does on the wire.
+
+const SEQ_PAD_L = 46
+const SEQ_SCALE = 0.85 // strand glyphs against the column's base radius
+const RUN_MAX = 3
+const GAP = 3
+const CHAIN_W = 44
+const REPEAT_W = 70
+
+// Footprint along the thread, in radii, once turned a quarter.
+function alongThread(shape: string): number {
+  switch ((shape || '').toLowerCase()) {
+    case 'rondelle': return 1.1
+    case 'tube': case 'briolette': case 'teardrop': return 2.2
+    default: return 2
+  }
+}
+
+type SeqPiece =
+  | { kind: 'bead'; glyph: ResolvedGlyph; label: string; run: number | null }
+  | { kind: 'chain'; fill: string; label: string; cm: number }
+
+function strandLabel(check: StrandCheck): string {
+  const parts = check.sequence.segments.map((seg) => {
+    const run = seg.elements.map((el) => (el.lengthCm !== undefined ? `${el.lengthCm}cm ${el.item}` : `${el.quantity} ${el.item}`)).join(', ')
+    return seg.repeat > 1 ? `${seg.repeat} times: ${run}` : run
+  })
+  return `Strand from clasp to clasp, about ${midCm(check.estimate)}cm (${formatRangeCm(check.estimate)} by exact bead size) for a target of ${check.targetCm}cm. ${parts.join('; then ')}.`
+}
+
+const LENGTH_NOTE: Record<StrandCheck['status'], string> = {
+  fits: 'reaches the target',
+  close: 'measure as you go',
+  short: 'too short',
+  long: 'too long',
+  unknown: 'some sizes unknown',
+}
+
+function SequenceSchematic({ check, beads, findings }: { check: StrandCheck; beads: BeadItem[]; findings: FindingItem[] }) {
+  const rows = check.sequence.segments.map((seg) => {
+    const pieces: SeqPiece[] = seg.elements.flatMap((el): SeqPiece[] => {
+      const matchStr = el.item.toLowerCase()
+      if (el.lengthCm !== undefined) {
+        const f = matchFinding(matchStr, findings)
+        return [{ kind: 'chain', fill: f ? metalColours[f.metal] || metalColours.other : 'var(--muted)', label: el.item, cm: el.lengthCm }]
+      }
+      const g = resolveGlyph(matchStr, beads, findings)
+      const glyph = { ...g, r: g.r * SEQ_SCALE }
+      if (el.quantity > RUN_MAX) return [{ kind: 'bead', glyph, label: el.item, run: el.quantity }]
+      return Array.from({ length: el.quantity }, () => ({ kind: 'bead' as const, glyph, label: el.item, run: null }))
+    })
+    const widthOf = (p: SeqPiece) => (p.kind === 'chain' ? CHAIN_W : p.glyph.r * alongThread(p.glyph.shape))
+    const natural = pieces.reduce((w, p) => w + widthOf(p) + GAP, 0)
+    const fit = Math.min(1, (VB_W - SEQ_PAD_L - REPEAT_W - 12) / Math.max(1, natural))
+    const maxR = Math.max(6, ...pieces.map((p) => (p.kind === 'bead' ? p.glyph.r * fit : 6)))
+    const names = [...new Set(seg.elements.map((el) => el.item))].join(' · ')
+    return { seg, pieces, widthOf, fit, maxR, names }
+  })
+
+  const CAPTION = 22
+  const placed: ((typeof rows)[number] & { cy: number })[] = []
+  let y = CAPTION + 8
+  for (const row of rows) {
+    placed.push({ ...row, cy: y + row.maxR })
+    y += row.maxR * 2 + 36
+  }
+  const footY = y + 4
+  const height = footY + 50
+
+  return (
+    <svg viewBox={`0 0 ${VB_W} ${height}`} width="100%" role="img" aria-label={strandLabel(check)} style={svgStyle}>
+      <text x={SEQ_PAD_L} y={CAPTION} fill="var(--muted)" fontSize={10} fontFamily="var(--font-mono)" letterSpacing="0.12em">CLASP ↓</text>
+      {placed.map(({ seg, pieces, widthOf, fit, cy, names }, i) => {
+        let x = SEQ_PAD_L
+        const drawn = pieces.map((p, j) => {
+          const w = widthOf(p) * fit
+          const cx = x + w / 2
+          x += w + GAP * fit
+          if (p.kind === 'chain') {
+            return (
+              <g key={j}>
+                {[0, 1, 2].map((k) => (
+                  <ellipse key={k} cx={cx - w / 3 + (k * w) / 3} cy={cy} rx={w / 6 + 1} ry={4} fill="none" stroke={p.fill} strokeWidth={1.5} />
+                ))}
+                <text x={cx} y={cy + 18} fill="var(--muted)" fontSize={10} fontFamily="var(--font-mono)" textAnchor="middle">{p.cm}cm</text>
+                <title>{`${p.cm}cm of ${p.label}`}</title>
+              </g>
+            )
+          }
+          const r = p.glyph.r * fit
+          return (
+            <g key={j}>
+              <g transform={`rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})`}>
+                <Glyph shape={p.glyph.shape} cx={cx} cy={cy} fill={p.glyph.fill} r={r} />
+              </g>
+              {p.run !== null && (
+                <text x={cx} y={cy + r + 13} fill="var(--text2)" fontSize={10} fontFamily="var(--font-mono)" textAnchor="middle">×{p.run}</text>
+              )}
+              <title>{p.run !== null ? `${p.run} × ${p.label}` : p.label}</title>
+            </g>
+          )
+        })
+        return (
+          <g key={i}>
+            <text x={20} y={cy + 4} fill="var(--muted)" fontSize={11} fontFamily="var(--font-mono)" textAnchor="middle">{i + 1}</text>
+            <line x1={SEQ_PAD_L - 8} y1={cy} x2={x + 4} y2={cy} stroke="var(--border2)" strokeWidth={1.5} />
+            {drawn}
+            {seg.repeat > 1 && (
+              <text x={x + 14} y={cy + 5} fill="var(--cream)" fontSize={15} fontFamily="var(--font-mono)">× {seg.repeat}</text>
+            )}
+            <text x={SEQ_PAD_L} y={cy + Math.max(...pieces.map((p) => (p.kind === 'bead' ? p.glyph.r * fit : 6))) + 24} fill="var(--muted)" fontSize={10} fontFamily="var(--font-mono)">
+              {truncate(names, 70)}
+            </text>
+          </g>
+        )
+      })}
+      <text x={SEQ_PAD_L} y={footY} fill="var(--muted)" fontSize={10} fontFamily="var(--font-mono)" letterSpacing="0.12em">CLASP ↑</text>
+      <text x={SEQ_PAD_L} y={footY + 22} fill={check.status === 'short' || check.status === 'long' ? 'var(--ochre)' : 'var(--text2)'} fontSize={12} fontFamily="var(--font-mono)">
+        {`≈ ${midCm(check.estimate)}cm with clasp · target ${check.targetCm}cm`}
+      </text>
+      <text x={SEQ_PAD_L} y={footY + 40} fill="var(--muted)" fontSize={10} fontFamily="var(--font-mono)">
+        {`${formatRangeCm(check.estimate)} by exact bead size · ${LENGTH_NOTE[check.status]}`}
+      </text>
+    </svg>
+  )
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function Schematic({ blueprint, beads = [], findings = [] }: { blueprint: any; beads?: BeadItem[]; findings?: FindingItem[] }) {
   // Null for everything without a usable branched assembly — including every
@@ -441,6 +577,9 @@ export default function Schematic({ blueprint, beads = [], findings = [] }: { bl
   const assembly = normaliseAssembly(blueprint)
   const joinFor = buildJoinResolver(blueprint)
   if (assembly) return <BranchedSchematic assembly={assembly} beads={beads} findings={findings} joinFor={joinFor} />
+  // A strung piece with a sequence: the strand bead by bead.
+  const strand = checkStrand(blueprint, beads, findings)
+  if (strand) return <SequenceSchematic check={strand} beads={beads} findings={findings} />
 
   const elements = normalise(blueprint)
   if (elements.length === 0) return <Empty />

@@ -20,6 +20,9 @@ import {
   REPEAT_STEP_RULE,
   ASSEMBLY_RULES,
   ASSEMBLY_SCHEMA_TEXT,
+  SEQUENCE_RULES,
+  SEQUENCE_SCHEMA_TEXT,
+  COMPONENT_LENGTH_RULE,
   styleConstraint,
   type Style,
 } from '@/lib/designVocab'
@@ -55,15 +58,18 @@ CRITICAL RULES:
 ${TECHNIQUE_GLOSSARY}
 - ${REPEAT_STEP_RULE}
 - Earrings: every bead and dangle component must be used in even quantities so the pair is symmetric. If a focal bead has an odd quantity, design around a matched pair or choose a different piece type.
-- Necklaces and bracelets: do rough length math — state the target length and confirm the specified bead counts and sizes plausibly reach it. Bracelets are ~18cm, necklaces 40–45cm unless the design says otherwise.
+- Necklaces, bracelets and anklets: give the strand bead by bead in "sequence" (rules below). The app checks its length.
+- ${COMPONENT_LENGTH_RULE}
 - Seed beads cannot go on thick wire or leather; large-hole beads slide off fine chain — keep the stringing material sensible for the bead sizes used.
 - ${METAL_COHESION_RULE}
 - ${DIFFICULTY_RUBRIC}
 
 ${ASSEMBLY_RULES}
 
+${SEQUENCE_RULES}
+
 Here is an EXAMPLE of the quality and granularity expected — it uses a made-up stash. Do NOT copy its materials or wording; only mirror its structure and level of detail:
-EXAMPLE STASH — BEADS: matte teal seed beads (2mm, qty:40), amazonite rounds (8mm, qty:6), rose quartz chips (qty:14). FINDINGS: silver lobster clasp (qty:1), silver jump rings (qty:20).
+EXAMPLE STASH — BEADS: matte teal seed beads (2mm, qty:40), amazonite rounds (8mm, qty:6), rose quartz chips (5–7mm, qty:14). FINDINGS: silver lobster clasp (qty:1), silver jump rings (qty:20).
 EXAMPLE OUTPUT:
 {
   "title": "Tidepool Wrap",
@@ -72,18 +78,23 @@ EXAMPLE OUTPUT:
   "difficulty": "Beginner",
   "estimatedTime": "20 mins",
   "pieceType": "bracelet",
-  "materialsCheck": { "allAvailable": true, "notes": "Targets ~18cm: six 8mm amazonite plus seed-bead spacers reach length comfortably within stock." },
+  "materialsCheck": { "allAvailable": true, "notes": "Six 8mm amazonite (4.8cm), 25 seed beads (5cm), ten chips (6cm) and the clasp (2cm) reach about 18cm, all within stock." },
   "components": [
     { "item": "amazonite rounds", "quantity": 6, "note": "main stations along the strand" },
-    { "item": "matte teal seed beads", "quantity": 20, "note": "spacers between each amazonite round" },
-    { "item": "rose quartz chips", "quantity": 6, "note": "warm accents near the clasp" },
+    { "item": "matte teal seed beads", "quantity": 25, "note": "spacers between each amazonite round" },
+    { "item": "rose quartz chips", "quantity": 10, "note": "warm accents near the clasp" },
     { "item": "silver lobster clasp", "quantity": 1, "note": "closure" }
   ],
+  "sequence": { "lengthCm": 18, "segments": [
+    { "repeat": 1, "elements": [{ "item": "rose quartz chips", "quantity": 5 }] },
+    { "repeat": 5, "elements": [{ "item": "amazonite rounds", "quantity": 1 }, { "item": "matte teal seed beads", "quantity": 5 }] },
+    { "repeat": 1, "elements": [{ "item": "amazonite rounds", "quantity": 1 }, { "item": "rose quartz chips", "quantity": 5 }] }
+  ] },
   "steps": [
     { "id": 1, "instruction": "Cut ~22cm of beading wire and crimp one end to the lobster clasp loop.", "material": "silver lobster clasp", "technique": "Crimping", "tip": "Leave a 2cm tail to thread back through the crimp bead." },
-    { "id": 2, "instruction": "String three rose quartz chips, then one amazonite round.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Keep tension snug so no wire shows between beads." },
-    { "id": 3, "instruction": "Add four teal seed beads, then another amazonite round; repeat to the last round.", "material": "matte teal seed beads", "technique": "Stringing", "tip": "Check length against your wrist near the 18cm mark." },
-    { "id": 4, "instruction": "Finish with three rose quartz chips to mirror the start.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Symmetry at both ends reads as intentional." },
+    { "id": 2, "instruction": "String five rose quartz chips, then one amazonite round.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Keep tension snug so no wire shows between beads." },
+    { "id": 3, "instruction": "Add five teal seed beads, then another amazonite round; repeat until all six rounds are on and the strand reaches about 13cm, five times in all.", "material": "matte teal seed beads", "technique": "Stringing", "tip": "Check length against your wrist near the 18cm mark." },
+    { "id": 4, "instruction": "Finish with five rose quartz chips to mirror the start.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Symmetry at both ends reads as intentional." },
     { "id": 5, "instruction": "Crimp the closing end to a jump ring and trim the tail flush.", "material": "silver jump rings", "technique": "Crimping", "tip": "Twist jump rings sideways to open, never pull them apart." }
   ]
 }
@@ -105,6 +116,7 @@ Return ONLY valid JSON, no markdown, no backticks:
     { "item": "exact name from stash", "quantity": 1, "note": "how it's used" }
   ],
   ${ASSEMBLY_SCHEMA_TEXT},
+  ${SEQUENCE_SCHEMA_TEXT},
   "steps": [
     {
       "id": 1,
@@ -203,31 +215,6 @@ export function makeUserContent(stash: string, request: string, retryFeedback?: 
   return blocks
 }
 
-// ── Basic findings the maker is assumed to own ──────────────────────────────
-//
-// The prompt tells the model it may assume jump rings, ear wires, head pins,
-// clasps, crimps and plain wire without listing them in the stash, so the
-// stash check must not flag those. It used to test whether the component name
-// merely CONTAINED one of these words — and the list included bare "wire" — so
-// "wire-wrapped amethyst pendant", "crimp-end leather cord" or any invented
-// focal with "clasp" in its name skipped the stash check entirely. Now the
-// name has to END in the finding (its head noun), optionally plural, with any
-// trailing "(6mm)"-style detail ignored.
-
-const BASIC_FINDING_NOUNS = [
-  'jump ring', 'split ring', 'ear wire', 'earwire', 'ear hook', 'head pin', 'headpin', 'eye pin', 'eyepin',
-  'clasp', 'crimp', 'crimp bead', 'crimp tube', 'crimp cover', 'wire', 'beading wire', 'stringing wire',
-]
-
-const BASIC_FINDING_RE = new RegExp(
-  `(?:^|[\\s-])(?:${BASIC_FINDING_NOUNS.map((n) => n.replace(/ /g, '[\\s-]')).join('|')})(?:e?s)?$`,
-)
-
-export function isAssumedBasicFinding(item: string): boolean {
-  const name = item
-    .toLowerCase()
-    .replace(/\s*\([^)]*\)\s*$/, '')
-    .replace(/[.,;:]+$/, '')
-    .trim()
-  return name.length > 0 && BASIC_FINDING_RE.test(name)
-}
+// Basic findings the maker is assumed to own: shared with the browser-side
+// stash check, so it lives in stashCheck.ts (this module imports server code).
+export { isAssumedBasicFinding } from '@/lib/stashCheck'
