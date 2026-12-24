@@ -25,10 +25,10 @@ Signed in, home is the **Bench**: your stash on one thread, the build you're par
 | **How it works** (`/how-it-works`) | How it works | Public five-step explainer. Public pages only ever draw illustrative beads, never anyone's real stash. |
 | **Bench** (`/bench`) | Bench | Signed-in home, built only from your own data: the stash on one thread, the build in progress, beads running low (fewer than ten left), and saved ideas. |
 | **Stash** (`/inventory`) | Stash | A ledger of every bead and finding you own — name, type, colour, size, quantity — with a colour-spectrum filter and a detail panel with ± quantity. Photograph a tray of beads and Claude identifies every distinct group in the photo, or paste a plain-text description of your whole stash; either way you review the parsed items before saving. |
-| **Make** (`/make`) | Make | Write the brief as a sentence — piece, mood, style and how much time you have. Claude reads your stash and generates one complete, buildable design — components, colour story, and numbered steps — keeping techniques, difficulty, and metal-tone cohesion consistent (structural findings match the anchor's warm or cool tone family). Materials show need vs. have against your stash. Refine it in plain language, or try another. View it two ways: a **Diagram** — a deterministic SVG schematic that lays the design out in your stash's real colours, shapes and sizes, as a single strand or, for drops and chandeliers, a branched arrangement hanging from an anchor — or a **Render**, an AI image made only when you press "Render preview". Save it or start building. |
+| **Make** (`/make`) | Make | Write the brief as a sentence — piece, mood, style and how much time you have. Claude reads your stash and generates one complete, buildable design — components, colour story, and numbered steps — keeping techniques, difficulty, and metal-tone cohesion consistent (structural findings match the anchor's warm or cool tone family). Materials show need vs. have against your stash. Refine it in plain language, or try another. View it two ways: a **Diagram** — a deterministic SVG schematic that lays the design out in your stash's real colours, shapes and sizes, as a single strand or, for drops and chandeliers, a branched arrangement hanging from an anchor — or a **Render**, an AI image made only when you press "Render preview". Every design is saved to your journal as it arrives, so a refresh or a failed retry can't lose it; discard the ones you don't want. |
 | **Co-design** (`/codesign`) | Make → Co-design | Chat-based AI co-designer. Describe what you're imagining and build a full design together — with the same Diagram as Make and the same on-demand Render — then save it straight to your builds. |
 | **Palette** (`/sequence`) | Make → Palette | Choose a colour harmony, an anchor colour family, and a piece type. Claude returns a 3–5 colour palette, a repeating bead sequence with a pattern unit, a metal recommendation, and any close matches from your stash. "Daylight proof" lays the strand on calico for a colour check. |
-| **Build** (`/make/build/[id]`) | — | Step-by-step build mode with its own bar and sticky Back/Next. Tracks your current step, time taken, notes, and a rating. On completion it offers to subtract the materials you used from your stash (best-effort — see below). |
+| **Build** (`/make/build/[id]`) | — | Step-by-step build mode with its own bar and sticky Back/Next. Tracks your current step, time at the bench, notes, and a rating. Steps work without a signal and sync later. A finished build offers to subtract its materials from your stash until you've done it (matched by name — see below). |
 | **Journal** (`/journal`) | Journal | Every saved build, filterable by Ideas, On the bench, and Finished. |
 | **Learn** (`/guides`) | Learn | Wire wrapping, crimping, head pins, earring construction, and more — with a streaming AI advisor that answers in the context of the guide section you're reading. |
 | **Glossary** (`/glossary`) | Learn | Quick-reference definitions for jewellery-making terms. |
@@ -66,6 +66,7 @@ Make, Co-design and Palette are three tabs of one tool (`MakeTabs`). On phones, 
 | `/api/make/image` | POST | yes | Claude writes an image prompt from the design, then calls OpenAI GPT Image 2 (`gpt-image-2`, 1024×1024, `medium` quality). Only ever called on demand. Returns `501` without `OPENAI_API_KEY`, `429` past the daily cap |
 | `/api/sequence` | POST | **no** | Colour palette + repeating bead sequence, with stash matching |
 | `/api/builds` | GET, POST, PATCH, DELETE | yes | CRUD for `builds`. The list GET returns `[]` when signed out rather than erroring; `GET ?id=` returns 401. Writes are validated, and a design's preview image is never stored |
+| `/api/builds/stash` | POST | yes | Takes a finished build's materials out of the stash, once, in one transaction |
 | `/api/codesign` | POST | yes | Streaming co-design chat. The message history is rebuilt from validated blocks before it reaches Claude |
 | `/api/advice` | POST | yes | Streaming jewellery advice (used by the guides page) |
 | `/api/identify` | POST | yes | Vision identification: every distinct bead/finding group in one photo, each with a `certain` / `likely` / `unsure` confidence |
@@ -141,6 +142,7 @@ create table public.builds (
   time_taken_minutes integer,
   notes text,
   rating text,
+  stash_updated_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -168,6 +170,50 @@ create policy "builds_insert_own"   on public.builds   for insert with check (au
 create policy "builds_update_own"   on public.builds   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "builds_delete_own"   on public.builds   for delete using (auth.uid() = user_id);
 ```
+
+#### Taking a finished build out of the stash
+
+Build mode subtracts a finished build's materials through this function, so the subtraction happens once and all together or not at all. Run it on a new database too; on one created before 2026-12, the first line adds the column it needs.
+
+```sql
+alter table public.builds add column if not exists stash_updated_at timestamptz;
+
+create or replace function public.take_build_from_stash(p_build_id uuid, p_items jsonb)
+returns timestamptz
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  taken_at timestamptz := now();
+begin
+  update public.builds
+     set stash_updated_at = taken_at
+   where id = p_build_id and user_id = auth.uid()
+     and status = 'completed' and stash_updated_at is null;
+  if not found then return null; end if;
+
+  update public.beads b
+     set quantity = greatest(0, b.quantity - greatest(0, i.used))
+    from jsonb_to_recordset(p_items) as i("table" text, id uuid, used integer)
+   where i."table" = 'beads' and b.id = i.id and b.user_id = auth.uid();
+
+  update public.findings f
+     set quantity = greatest(0, f.quantity - greatest(0, i.used))
+    from jsonb_to_recordset(p_items) as i("table" text, id uuid, used integer)
+   where i."table" = 'findings' and f.id = i.id and f.user_id = auth.uid();
+
+  return taken_at;
+end;
+$$;
+
+revoke execute on function public.take_build_from_stash(uuid, jsonb) from public, anon;
+grant execute on function public.take_build_from_stash(uuid, jsonb) to authenticated;
+```
+
+#### Sign-in emails
+
+Sign-up confirmations and password resets are sent by Supabase. Its built-in mailer delivers **only to members of your Supabase organisation**, so set up [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before anyone else signs up. Under Authentication → URL Configuration, set the Site URL to your deployed address and add `https://<your-domain>/auth/callback` to the redirect URLs.
 
 #### Recommended: data constraints
 
@@ -310,6 +356,9 @@ strung/
         │   ├── streamText.ts     # Client-side reader for the streaming routes
         │   ├── beadMath.ts       # Bead weight for the calculator
         │   ├── stash-colours.ts  # Bead + metal colour constants for the stash pickers
+        │   ├── buildProgress.ts  # Build mode: progress kept on the device, synced later; bench clock
+        │   ├── draftSaver.ts     # Saves each design to the journal as it is made
+        │   ├── guideLinks.ts     # Technique → guide section links
         │   ├── stashDecrement.ts # Plans per-row stash subtractions on build completion
         │   ├── referencePool.ts  # Loader + queries for the reference pool
         │   ├── dailyCap.ts       # Cross-instance daily AI caps (usage_events)

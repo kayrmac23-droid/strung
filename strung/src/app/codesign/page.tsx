@@ -14,6 +14,7 @@ import { prepareImageForIdentify } from '@/lib/imagePrep'
 import { readTextStream } from '@/lib/streamText'
 import { trimChatHistory } from '@/lib/chatMessages'
 import { STREAM_ERROR_MARKER } from '@/lib/apiRequest'
+import { createDraftSaver } from '@/lib/draftSaver'
 
 type ImageBlock = { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
 type TextBlock = { type: 'text'; text: string }
@@ -135,6 +136,10 @@ export default function CoDesignPage() {
   // blueprint cannot land on the new one.
   const imageRequest = useRef(0)
   const [saveError, setSaveError] = useState('')
+  const [saver] = useState(createDraftSaver)
+  const latest = useRef<Blueprint | null>(null)
+  // What the journal entry in use was made for; see applyBlueprint.
+  const savedAs = useRef<{ title: string; pieceType: string } | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const [beads, setBeads] = useState<BeadItem[]>([])
   const [findings, setFindings] = useState<FindingItem[]>([])
@@ -172,11 +177,18 @@ export default function CoDesignPage() {
   // the most expensive request in the app.
   function applyBlueprint(bp: Blueprint) {
     imageRequest.current++
+    latest.current = bp
     setBlueprint(bp)
     setImageUrl('')
     setImageError('')
     setImageLoading(false)
-    setSaved(false)
+    // Saved as it arrives, so leaving the page can't lose it. A revision updates
+    // the same journal entry; a different piece gets its own rather than
+    // overwriting the one before it.
+    const was = savedAs.current
+    if (was && (was.title !== bp.title || was.pieceType !== bp.pieceType)) saver.startNew()
+    savedAs.current = { title: bp.title, pieceType: bp.pieceType }
+    saveToJournal(bp)
   }
 
   async function renderPreview() {
@@ -323,28 +335,14 @@ export default function CoDesignPage() {
     inputRef.current?.focus()
   }
 
-  async function saveToJournal() {
-    if (!blueprint || saving || saved) return
-    setSaveError('')
-    if (!await getSession()) { setSaveError('Sign in to save designs.'); return }
-    setSaving(true)
-    try {
-      const res = await fetch('/api/builds', {
-        method: 'POST',
-        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          title: blueprint.title,
-          design: blueprint,
-          status: 'draft',
-          current_step: 0,
-        }),
-      })
-      if (!res.ok) throw new Error('Save failed')
-      // Stays "saved" until the blueprint changes (applyBlueprint resets it).
-      // It used to re-enable after three seconds, inviting a duplicate entry.
-      setSaved(true)
-    } catch { setSaveError('Failed to save. Try again.') }
-    finally { setSaving(false) }
+  async function saveToJournal(bp: Blueprint) {
+    setSaveError(''); setSaved(false); setSaving(true)
+    const { id, current } = await saver.save(bp)
+    // A newer blueprint is on screen and has its own save under way.
+    if (!current || latest.current !== bp) return
+    setSaving(false)
+    setSaved(!!id)
+    if (!id) setSaveError('Couldn’t save this to your journal. Try again.')
   }
 
   return (
@@ -412,7 +410,7 @@ export default function CoDesignPage() {
               </div>
 
               {/* Input */}
-              <div style={{ padding: 14, borderTop: '1px solid var(--seam)', position: 'sticky', bottom: 0, background: 'var(--mocha)' }}>
+              <div className="chat-composer">
                 {pendingImage && (
                   <div className="well" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10, padding: '10px 12px' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -433,7 +431,7 @@ export default function CoDesignPage() {
                     className="input-base"
                     style={{ flex: 1, minWidth: 0, resize: 'none', minHeight: 46, maxHeight: 140 }}
                     aria-label="Message"
-                    placeholder="Describe what you're imagining"
+                    placeholder="What are you imagining?"
                     value={input}
                     rows={1}
                     onChange={e => setInput(e.target.value)}
@@ -534,7 +532,7 @@ export default function CoDesignPage() {
                     )}
                     <button
                       className={saved ? 'btn-outline' : 'btn-primary'}
-                      onClick={saveToJournal}
+                      onClick={() => saveToJournal(blueprint)}
                       disabled={saved || saving}
                       style={{ width: '100%', padding: '14px 20px 13px', marginTop: 6 }}
                     >

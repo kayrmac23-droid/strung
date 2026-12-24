@@ -9,8 +9,12 @@ import Bead, { CurrentBead, OpenBead } from '@/components/Bead'
 import StrandLoader from '@/components/StrandLoader'
 import { beadFormFor, nominalPx, safeHex, stepColours } from '@/lib/bead'
 import { getAuthHeaders } from '@/lib/authClient'
-import { planStashDecrements } from '@/lib/stashDecrement'
-import { MAX_MINUTES, MAX_NOTES_CHARS } from '@/lib/builds'
+import { guardDesign, MAX_NOTES_CHARS } from '@/lib/builds'
+import { clearBenchMs, formatBenchTime, queueBuildUpdate, storedBenchMs, syncBuild, withPending, type BuildUpdates, type SyncResult } from '@/lib/buildProgress'
+import { guideHref } from '@/lib/guideLinks'
+import { useBenchSession } from '@/lib/useBenchSession'
+
+const RETRY_MS = 20_000
 
 interface Step {
   id: number
@@ -41,9 +45,9 @@ interface Build {
   time_taken_minutes: number | null
   rating: string | null
   notes: string | null
+  // When the materials were taken out of the stash; null until they are.
+  stash_updated_at?: string | null
 }
-
-const isRecord = (v: unknown): boolean => !!v && typeof v === 'object' && !Array.isArray(v)
 
 const ratingLabels: Record<string, string> = {
   loved_it: 'Loved it',
@@ -65,7 +69,12 @@ export default function BuildPage() {
   const [error, setError] = useState('')
   const [notes, setNotes] = useState('')
   const [rating, setRating] = useState<string>('')
-  const [showStashPrompt, setShowStashPrompt] = useState(false)
+  const [stashOpen, setStashOpen] = useState(false)
+  const [savedNote, setSavedNote] = useState(false)
+  // Whether everything shown has reached the server.
+  const [sync, setSync] = useState<SyncResult>('ok')
+  // Time already spent here, from the server or this device, whichever is more.
+  const [initialMs, setInitialMs] = useState(0)
   const [decrementing, setDecrementing] = useState(false)
   const [stashNote, setStashNote] = useState('')
   const [signedOut, setSignedOut] = useState(false)
@@ -83,20 +92,14 @@ export default function BuildPage() {
         if (cancelled) return
         setSignedOut(res.status === 401)
         if (!res.ok || record?.error || !record?.id) throw new Error(record?.error || 'Build not found')
-        // builds.design is jsonb: guard the two fields every render reads so an
-        // older or hand-edited row degrades to "no steps" instead of crashing.
-        const design = record.design && typeof record.design === 'object' ? record.design : {}
-        setBuild({
-          ...record,
-          design: {
-            ...design,
-            // Entries too: one null step threw on `activeStep.instruction`.
-            steps: Array.isArray(design.steps) ? design.steps.filter(isRecord) : [],
-            components: Array.isArray(design.components) ? design.components.filter(isRecord) : [],
-          },
-        })
-        setNotes(record.notes || '')
-        setRating(record.rating || '')
+        const own: Build = withPending(record)
+        setBuild({ ...own, design: guardDesign(record.design) as unknown as Design })
+        // Read once per visit: the clock runs on from here.
+        setInitialMs(own.status === 'completed' ? 0 : Math.max((Number(record.time_taken_minutes) || 0) * 60_000, storedBenchMs(id)))
+        // Steps taken with no signal on an earlier visit.
+        syncBuild(id).then(result => { if (!cancelled) setSync(result) })
+        setNotes(own.notes || '')
+        setRating(own.rating || '')
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : 'Failed to load build'
         if (!cancelled) setError(message)
@@ -119,6 +122,8 @@ export default function BuildPage() {
     }
   }, [id])
 
+  const benchMinutes = useBenchSession(id, !!build && build.status !== 'completed', initialMs, build?.status === 'in_progress')
+
   const steps = build?.design.steps || []
   const totalSteps = steps.length
 
@@ -130,93 +135,76 @@ export default function BuildPage() {
 
   const activeStep = steps[activeStepIndex]
 
-  async function patchBuild(updates: Partial<Build>): Promise<Build | null> {
-    if (!build) return null
-    setSaving(true)
-    setError('')
-    try {
-      const res = await fetch('/api/builds', {
-        method: 'PATCH',
-        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ id: build.id, ...updates }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || data.error) throw new Error(data.error || 'Failed to save')
-      // Keep the guarded design already in state — the PATCH never changes it.
-      setBuild(prev => (prev ? { ...data, design: prev.design } : data))
-      if (typeof data.notes === 'string') setNotes(data.notes)
-      if (typeof data.rating === 'string' || data.rating === null) setRating(data.rating || '')
-      return data
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Failed to save'
-      setError(message)
-      return null
-    } finally {
-      setSaving(false)
-    }
+  // Show the change at once and keep it on this device, then send it. Moving to
+  // the next step never waits for the network.
+  async function save(updates: BuildUpdates): Promise<SyncResult> {
+    if (!build) return 'ok'
+    setBuild(prev => (prev ? { ...prev, ...updates } : prev))
+    queueBuildUpdate(build.id, updates)
+    const result = await syncBuild(build.id)
+    setSync(result)
+    return result
   }
 
-  // After completion, optionally subtract the exact materials used (design
-  // components hold stash item names + quantities) from the stash. Best-effort:
-  // completion has already succeeded, so any failure here is swallowed.
+  // Anything unsent: try again when the signal returns, and every so often in
+  // case the phone never says so.
+  useEffect(() => {
+    if (!id || (sync !== 'offline' && sync !== 'signedOut')) return
+    const retry = () => { syncBuild(id).then(setSync) }
+    window.addEventListener('online', retry)
+    const timer = setInterval(retry, RETRY_MS)
+    return () => { window.removeEventListener('online', retry); clearInterval(timer) }
+  }, [id, sync])
+
+  // Take the exact materials used (design components hold stash item names +
+  // quantities) out of the stash. The server does it once, all or nothing.
   async function decrementStash() {
     if (!build) return
     setDecrementing(true)
+    setStashNote('')
     try {
-      const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' })
-      const res = await fetch('/api/inventory', { headers: await getAuthHeaders() })
-      if (!res.ok) throw new Error('Could not load stash')
-      const inv = await res.json()
-      const beads: Array<{ id: string; name: string; quantity: number }> = inv.beads || []
-      const findings: Array<{ id: string; name: string; quantity: number }> = inv.findings || []
-
-      // Aggregate per stash row first so components that reference the same item
-      // subtract the correct total in a single PATCH (see planStashDecrements).
-      const targets = planStashDecrements(build.design.components || [], beads, findings)
-      // fetch() only rejects on a network failure — a 429 or 500 resolves — so
-      // each response has to be checked, or a failed update reads as success.
-      const results = await Promise.all(targets.map(t =>
-        fetch('/api/inventory', {
-          method: 'PATCH',
-          headers: authHeaders,
-          body: JSON.stringify({ table: t.table, id: t.id, data: { quantity: t.quantity } }),
-        }).then(r => r.ok, () => false)
-      ))
-      const updated = results.filter(Boolean).length
-      if (targets.length === 0) {
-        setStashNote('None of the materials matched a stash item by name, so nothing was subtracted.')
-      } else if (updated < targets.length) {
-        setStashNote(`Updated ${updated} of ${targets.length} stash items — the rest could not be saved. Check your stash.`)
-      } else {
-        setStashNote(`Stash updated — ${updated} item${updated === 1 ? '' : 's'} subtracted.`)
-      }
+      // The server only accepts a build it knows is finished.
+      const synced = await syncBuild(build.id)
+      setSync(synced)
+      if (synced !== 'ok') throw new Error('not synced')
+      const res = await fetch('/api/builds/stash', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ id: build.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error('failed')
+      setBuild(prev => (prev ? { ...prev, stash_updated_at: data.stash_updated_at ?? null } : prev))
+      setStashOpen(false)
+      setStashNote(
+        data.already ? 'These materials were already taken out of your stash.'
+          : data.updated > 0 ? `Stash updated — ${data.updated} item${data.updated === 1 ? '' : 's'} subtracted.`
+          : 'Nothing was subtracted: no material matched a stash item by name with any left.'
+      )
     } catch {
-      setStashNote('Could not update your stash, but your finished build is saved.')
+      setStashNote('Couldn’t update your stash, so nothing was subtracted. Try again now, or later from the journal.')
     } finally {
       setDecrementing(false)
-      setShowStashPrompt(false)
     }
   }
 
-  async function goToStep(stepIndex: number) {
+  function goToStep(stepIndex: number) {
     if (!build || build.status === 'completed') return
-    // One PATCH: starting a draft used to be a separate request ahead of the
-    // step change, which doubled the writes and could leave the step unsaved.
-    await patchBuild({
+    save({
       status: 'in_progress',
       current_step: stepIndex,
+      time_taken_minutes: benchMinutes(),
       ...(build.started_at ? {} : { started_at: new Date().toISOString() }),
     })
   }
 
   async function completeBuild() {
     if (!build || build.status === 'completed') return
-    const startedAtMs = build.started_at ? new Date(build.started_at).getTime() : Date.now()
-    const elapsedMs = Math.max(0, Date.now() - startedAtMs)
-    // Capped at the API's limit: a draft started over a year ago otherwise
-    // failed completion outright with "Invalid time_taken_minutes".
-    const minutes = Math.min(MAX_MINUTES, Math.max(1, Math.round(elapsedMs / 60000)))
-    const updated = await patchBuild({
+    const minutes = Math.max(1, benchMinutes())
+    setStashNote('')
+    setStashOpen(true)
+    clearBenchMs(build.id)
+    await save({
       status: 'completed',
       current_step: Math.max(totalSteps - 1, 0),
       completed_at: new Date().toISOString(),
@@ -224,18 +212,15 @@ export default function BuildPage() {
       notes: notes.trim() || null,
       rating: rating || null,
     })
-    if (updated?.status === 'completed' && (build.design.components?.length ?? 0) > 0) {
-      setStashNote('')
-      setShowStashPrompt(true)
-    }
   }
 
-  async function saveReflection() {
-    if (!build) return
-    await patchBuild({
-      notes: notes.trim() || null,
-      rating: rating || null,
-    })
+  async function saveReflection(): Promise<boolean> {
+    setSaving(true)
+    setSavedNote(false)
+    const result = await save({ notes: notes.trim() || null, rating: rating || null })
+    setSaving(false)
+    setSavedNote(result === 'ok')
+    return result === 'ok'
   }
 
   if (loading) {
@@ -268,6 +253,8 @@ export default function BuildPage() {
 
   const done = build.status === 'completed'
   const colours = stepColours(steps, stashBeads)
+  // Offered until it has been done, not just in the moment after finishing.
+  const canTakeFromStash = done && !build.stash_updated_at && (build.design.components?.length ?? 0) > 0
   const isLast = activeStepIndex >= totalSteps - 1
   const pad2 = (n: number) => String(n).padStart(2, '0')
   // What goes on the board: the step's material, else the stash bead its
@@ -280,6 +267,7 @@ export default function BuildPage() {
     .filter(b => typeof b.name === 'string' && b.name.trim().length >= 3)
     .sort((a, b) => b.name.length - a.name.length)
     .find(b => boardText.includes(b.name.trim().toLowerCase()))
+  const guide = guideHref(activeStep?.technique)
   const boardLabel = material || materialBead?.name || ''
 
   return (
@@ -293,7 +281,12 @@ export default function BuildPage() {
           <span style={{ color: 'var(--tan)' }}>{done ? 'Finished' : totalSteps ? `${pad2(activeStepIndex + 1)} / ${pad2(totalSteps)}` : '—'}</span>
         </div>
 
-        {error && <p role="alert" className="wrap" style={{ color: 'var(--madder-text)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', paddingTop: 16 }}>{error}</p>}
+        {/* Always in the page so a screen reader hears it change. */}
+        <p role="status" className="wrap" style={{ color: sync === 'rejected' ? 'var(--madder-text)' : 'var(--ochre)', fontSize: 'var(--fs-sm)', paddingTop: sync === 'ok' ? 0 : 16 }}>
+          {sync === 'offline' && 'No signal. Your place is kept on this device and will save when you’re back online.'}
+          {sync === 'signedOut' && <>You’ve been signed out. Your place is kept on this device — <Link href="/account" className="link-under">sign in</Link> to save it.</>}
+          {sync === 'rejected' && 'Your last change couldn’t be saved. This build may have been removed.'}
+        </p>
 
         {!done ? (
           <>
@@ -304,7 +297,7 @@ export default function BuildPage() {
                   {steps.map((_, i) => {
                     const cur = i === activeStepIndex
                     return (
-                      <button key={i} type="button" onClick={() => goToStep(i)} disabled={saving || cur}
+                      <button key={i} type="button" onClick={() => goToStep(i)} disabled={cur}
                         aria-label={`Step ${i + 1}${i < activeStepIndex ? ', done' : ''}`} aria-current={cur ? 'step' : undefined}>
                         <span style={{ height: 44, display: 'flex', alignItems: 'center' }}>
                           {cur ? <CurrentBead size={28} /> : i < activeStepIndex ? <Bead hex={colours[i] || '#9C8070'} size={20} /> : <OpenBead size={14} fill="var(--mocha)" />}
@@ -345,8 +338,8 @@ export default function BuildPage() {
                         <p style={{ marginTop: 8, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 'var(--fs-lead)', lineHeight: 1.45 }}>{activeStep.tip}</p>
                       </div>
                     )}
-                    {activeStep.technique && (
-                      <Link href="/guides" className="link-under" style={{ alignSelf: 'flex-start', marginTop: 8 }}>Read up on {activeStep.technique.toLowerCase()} →</Link>
+                    {activeStep.technique && guide && (
+                      <Link href={guide} className="link-under" style={{ alignSelf: 'flex-start', marginTop: 8 }}>Read up on {activeStep.technique.toLowerCase()} →</Link>
                     )}
                   </div>
                 </div>
@@ -357,13 +350,13 @@ export default function BuildPage() {
 
             <div className="build-controls">
               <button className="btn-outline" style={{ flex: '0 1 200px', padding: 20, fontSize: 'var(--fs-xs)' }}
-                disabled={saving || activeStepIndex <= 0} onClick={() => goToStep(activeStepIndex - 1)}>← Back</button>
+                disabled={activeStepIndex <= 0} onClick={() => goToStep(activeStepIndex - 1)}>← Back</button>
               {isLast ? (
-                <button className="btn-primary" style={{ flex: 1, padding: 20, fontSize: 'var(--fs-xs)' }} disabled={saving} onClick={completeBuild}>
-                  {saving ? 'Saving…' : 'Mark it finished'}
+                <button className="btn-primary" style={{ flex: 1, padding: 20, fontSize: 'var(--fs-xs)' }} onClick={completeBuild}>
+                  Mark it finished
                 </button>
               ) : (
-                <button className="btn-primary" style={{ flex: 1, padding: 20, fontSize: 'var(--fs-xs)' }} disabled={saving} onClick={() => goToStep(activeStepIndex + 1)}>
+                <button className="btn-primary" style={{ flex: 1, padding: 20, fontSize: 'var(--fs-xs)' }} onClick={() => goToStep(activeStepIndex + 1)}>
                   Next · step {pad2(activeStepIndex + 2)} →
                 </button>
               )}
@@ -380,7 +373,7 @@ export default function BuildPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h1 className="display" style={{ fontSize: 'var(--fs-display-xl)', lineHeight: .88, letterSpacing: '-.035em' }}>Strung.</h1>
               <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 'var(--fs-lg)', color: 'var(--tan)' }}>
-                {build.title}{typeof build.time_taken_minutes === 'number' && build.time_taken_minutes > 0 ? ` · ${build.time_taken_minutes} minute${build.time_taken_minutes === 1 ? '' : 's'} at the bench.` : '.'}
+                {build.title}{typeof build.time_taken_minutes === 'number' && build.time_taken_minutes > 0 ? ` · ${formatBenchTime(build.time_taken_minutes)} at the bench.` : '.'}
               </p>
             </div>
 
@@ -388,7 +381,7 @@ export default function BuildPage() {
               <span className="eyebrow eyebrow--sm" style={{ letterSpacing: '.16em' }}>How did it come out</span>
               <div className="chip-row" role="group" aria-label="Rating">
                 {Object.entries(ratingLabels).map(([value, label]) => (
-                  <button key={value} type="button" className="chip" aria-pressed={rating === value} onClick={() => setRating(value)}>{label}</button>
+                  <button key={value} type="button" className="chip" aria-pressed={rating === value} onClick={() => { setRating(value); setSavedNote(false) }}>{label}</button>
                 ))}
               </div>
             </div>
@@ -396,13 +389,13 @@ export default function BuildPage() {
               className="input-base"
               aria-label="Notes on this piece"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => { setNotes(e.target.value); setSavedNote(false) }}
               maxLength={MAX_NOTES_CHARS}
               placeholder="What worked, what you'd tweak next time..."
               style={{ minHeight: 120, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 'var(--fs-lead)' }}
             />
 
-            {showStashPrompt && (
+            {canTakeFromStash && stashOpen && (
               <div className="panel">
                 <div className="panel-head"><span>Take these out of your stash?</span></div>
                 <div style={{ padding: '6px 22px 18px' }}>
@@ -417,19 +410,22 @@ export default function BuildPage() {
                     <button className="btn-primary btn-md" disabled={decrementing} onClick={decrementStash}>
                       {decrementing ? <><span className="spinner" />Updating…</> : 'Yes, subtract'}
                     </button>
-                    <button className="btn-outline btn-md" disabled={decrementing} onClick={() => setShowStashPrompt(false)}>Not now</button>
+                    <button className="btn-outline btn-md" disabled={decrementing} onClick={() => { setStashOpen(false); setStashNote('') }}>Not now</button>
                   </div>
                 </div>
               </div>
+            )}
+            {canTakeFromStash && !stashOpen && (
+              <button type="button" className="link-under" style={{ alignSelf: 'flex-start' }} onClick={() => { setStashNote(''); setStashOpen(true) }}>Take the materials out of your stash →</button>
             )}
             {stashNote && <p role="status" style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', letterSpacing: '0.06em' }}>{stashNote}</p>}
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn-primary" style={{ flex: '1 1 240px', padding: '18px 24px 17px', fontSize: 'var(--fs-xs)' }} disabled={saving}
-                onClick={async () => { if (await patchBuild({ notes: notes.trim() || null, rating: rating || null })) router.push('/journal') }}>
+                onClick={async () => { if (await saveReflection()) router.push('/journal') }}>
                 {saving ? 'Saving…' : 'Into the journal →'}
               </button>
-              <button className="btn-outline" style={{ padding: '17px 20px' }} disabled={saving} onClick={saveReflection}>Save notes</button>
+              <button className="btn-outline" style={{ padding: '17px 20px' }} disabled={saving} onClick={() => saveReflection()}>{savedNote ? '✓ Saved' : 'Save notes'}</button>
               <Link href="/make" className="btn-outline" style={{ padding: '17px 20px' }}>Make another</Link>
             </div>
           </div>

@@ -1,13 +1,14 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase, takeRecoveryLink } from '@/lib/supabase'
 
 // Two navs (2026-10 redesign):
 //  - studio (default): Bench · Stash · Make · Journal, with Learn and the
 //    account avatar on the right. On phones the four destinations move to a
-//    bottom tab bar (.tabbar) so they stay one thumb away. Signed in only —
+//    bottom tab bar (.tabbar) so they stay one thumb away, and Learn stays in
+//    the top bar. Signed in only —
 //    signed out, the bar shows the public links instead.
 //  - public: the landing and How it works pages — How it works, Sign in and
 //    Start free, always — signed in, both lead to the bench.
@@ -62,6 +63,14 @@ function useKeyboardFlag() {
   }, [])
 }
 
+// A password-reset link should land on /auth/callback, but Supabase falls back to
+// the Site URL when that address isn't on its allow list. Whichever page it
+// lands on, take the maker to the form that sets a new password.
+function useRecoveryLink() {
+  const router = useRouter()
+  useEffect(() => { if (takeRecoveryLink()) router.replace('/account?mode=reset') }, [router])
+}
+
 export function Wordmark({ size = 21 }: { size?: number }) {
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -86,6 +95,7 @@ export default function Nav({ variant = 'studio' }: { variant?: 'studio' | 'publ
   const path = usePathname() ?? ''
   const email = useSessionEmail()
   useKeyboardFlag()
+  useRecoveryLink()
 
   // How it works · Sign in · Start free. Always the handoff's pair, signed in
   // or not; a signed-in visitor is sent straight to their bench by either.
@@ -159,6 +169,20 @@ export default function Nav({ variant = 'studio' }: { variant?: 'studio' | 'publ
         ))}
       </nav>}
     </>
+  )
+}
+
+// Guides · Glossary · Bead math. The glossary and calculator were linked only
+// from the public footer, which no signed-in page shows.
+export function LearnTabs() {
+  const path = usePathname() ?? ''
+  const tabs = [['/guides', 'Guides'], ['/glossary', 'Glossary'], ['/calculator', 'Bead math']] as const
+  return (
+    <nav aria-label="Learn" className="chip-row" style={{ marginBottom: 32 }}>
+      {tabs.map(([href, label]) => (
+        <Link key={href} href={href} className={`chip${path === href ? ' is-on' : ''}`} aria-current={path === href ? 'page' : undefined} style={{ padding: '11px 18px' }}>{label}</Link>
+      ))}
+    </nav>
   )
 }
 

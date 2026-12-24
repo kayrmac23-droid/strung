@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, takeRecoveryLink } from '@/lib/supabase'
 
 // How long to wait for Supabase to turn the link into a session before telling
 // the maker it did not work. An expired or already-used link never fires
@@ -31,6 +31,13 @@ export default function AuthCallback() {
       // Deferred a tick so the effect never sets state synchronously.
       const t = setTimeout(() => setFailed(error), 0)
       return () => clearTimeout(t)
+    }
+
+    // A password-reset link signs the maker in like any other; without this they
+    // would land in their account with the old password still unknown.
+    if (takeRecoveryLink()) {
+      router.replace('/account?mode=reset')
+      return
     }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {

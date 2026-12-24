@@ -8,6 +8,7 @@ import Bead, { Strand } from '@/components/Bead'
 import { nominalPx, strandFromComponents, type StashBeadLike } from '@/lib/bead'
 import StrandEmpty from '@/components/StrandEmpty'
 import { getAuthHeaders, getSession } from '@/lib/authClient'
+import { formatBenchTime, syncBuild, withPending } from '@/lib/buildProgress'
 
 interface Design {
   title: string
@@ -77,7 +78,10 @@ export default function JournalPage() {
       const res = await fetch('/api/builds', { headers: await getAuthHeaders() })
       if (!res.ok) throw new Error('Failed to load')
       const data = await res.json()
-      setBuilds(Array.isArray(data) ? data.map(withSafeDesign) : [])
+      const list: Build[] = Array.isArray(data) ? data.map(withSafeDesign).map(withPending) : []
+      setBuilds(list)
+      // Steps taken in build mode with no signal.
+      list.forEach(b => { syncBuild(b.id) })
       fetch('/api/inventory', { headers: await getAuthHeaders() })
         .then(r => (r.ok ? r.json() : null))
         .then(d => { if (d && Array.isArray(d.beads)) setStash(d.beads) })
@@ -200,7 +204,7 @@ export default function JournalPage() {
                         <h2 className="display d-card">{build.title}</h2>
                         {note && <p className="aside-line" style={{ color: 'var(--text2)' }}>{note}</p>}
                         <span className="eyebrow eyebrow--sm" style={{ letterSpacing: '.12em' }}>
-                          {[build.design.pieceType, build.design.difficulty, done && typeof build.time_taken_minutes === 'number' && build.time_taken_minutes > 0 ? `${build.time_taken_minutes} min` : null].filter(Boolean).join(' · ')}
+                          {[build.design.pieceType, build.design.difficulty, done && typeof build.time_taken_minutes === 'number' && build.time_taken_minutes > 0 ? formatBenchTime(build.time_taken_minutes) : null].filter(Boolean).join(' · ')}
                         </span>
                       </div>
                     </Link>

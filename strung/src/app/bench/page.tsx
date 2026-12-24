@@ -8,6 +8,7 @@ import Bead, { Strand, StepStrand } from '@/components/Bead'
 import StrandLoader from '@/components/StrandLoader'
 import type { BeadItem } from '@/lib/supabase'
 import { getAuthHeaders } from '@/lib/authClient'
+import { syncBuild, withPending } from '@/lib/buildProgress'
 import { beadFormFor, nominalPx, safeHex, stepColours, strandFromComponents } from '@/lib/bead'
 
 // The Bench — the signed-in home (2026-10 redesign). Everything on it is the
@@ -60,7 +61,10 @@ export default function BenchPage() {
       const d = await inv.json()
       const list = await b.json()
       setBeads(Array.isArray(d.beads) ? d.beads : [])
-      setBuilds(Array.isArray(list) ? list : [])
+      const mine: Build[] = Array.isArray(list) ? list.map(withPending) : []
+      setBuilds(mine)
+      // Steps taken in build mode with no signal.
+      mine.forEach(b => { syncBuild(b.id) })
       setState('ready')
     } catch {
       setState('error')

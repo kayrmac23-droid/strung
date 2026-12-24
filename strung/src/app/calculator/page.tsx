@@ -1,6 +1,6 @@
 'use client'
 import { useState, useMemo } from 'react'
-import Nav from '@/components/Nav'
+import Nav, { LearnTabs } from '@/components/Nav'
 import { beadWeightGrams, type BeadMaterial } from '@/lib/beadMath'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -154,6 +154,7 @@ export default function CalculatorPage() {
         <div className="page-pad" style={{ maxWidth: 1100, margin: '0 auto', paddingTop: 52, paddingBottom: 96 }}>
 
           {/* ── Header ── */}
+          <LearnTabs />
           <header style={{ marginBottom: 44 }}>
             <p className="section-eyebrow fade-up">Maker Tools</p>
             <h1 className="fade-up-1" style={{
