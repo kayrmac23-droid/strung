@@ -76,7 +76,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | Route | Method(s) | Auth | What it does |
 |---|---|---|---|
 | `/api/inventory` | GET, POST, DELETE, PATCH | yes — 401 on all methods | CRUD for `beads` and `findings` tables. Writes go through `cleanStashInput()` in `src/lib/stashItems.ts` (enum, hex, quantity and length checks — rejects with 400 naming the field). GET answers 500 if either table read fails, never an empty stash |
-| `/api/make` | POST | yes — 401 | AI generates one design as structured JSON. Validates `pieceType` and `style` against allowlists (`style` is the firm aesthetic constraint; `mood` stays optional free text underneath it). Accepts `previousDesign` + `adjustment` for refinement, and `recentTitles` to avoid repeats. Retries once on a truncated, unparseable, wrongly shaped or stash-violating reply; 502 if neither attempt produced a design. Components not in the stash are allowed only when `isAssumedBasicFinding()` (`src/lib/makePrompt.ts`) says the name's head noun is a basic finding (jump ring, ear wire, clasp, crimp, wire…) — a name that merely contains one of those words is still checked |
+| `/api/make` | POST | yes — 401 | AI generates one design as structured JSON. Validates `pieceType` and `style` against allowlists (`style` is the firm aesthetic constraint; `mood` stays optional free text underneath it). Accepts `previousDesign` + `adjustment` for refinement, and `recentTitles` to avoid repeats. Retries once on a truncated, unparseable, wrongly shaped or stash-violating reply, or a necklace/bracelet/anklet whose strand is missing or can't reach its length (see Strand Sequence & Length); 502 if neither attempt produced a design. The stash check is `checkComponents()` in `src/lib/stashCheck.ts`. Components not in the stash are allowed only when `isAssumedBasicFinding()` (same file, re-exported from `makePrompt.ts`) says the name's head noun is a basic finding (jump ring, ear wire, clasp, crimp, wire…) — a name that merely contains one of those words is still checked |
 | `/api/make/image` | POST | yes — 401 | Builds an image prompt via Claude, calls OpenAI GPT Image 2 (`gpt-image-2`) |
 | `/api/builds` | GET, POST, DELETE, PATCH | yes — bare `GET` returns `[]` without auth, `GET ?id=` and all other methods 401 | CRUD for `builds` table. The list form returns only the design keys the Bench and Journal cards read (`BUILD_LIST_SELECT` / `toListBuild()` in `src/lib/builds.ts`) — add a key there if a card needs one. `GET ?id=` returns a single build whole, 404, or 401. Writes go through `cleanBuildInput()` in `src/lib/builds.ts`, which strips `design.imageUrl` and caps the design at 100KB |
 | `/api/builds/stash` | POST | yes — 401 | Takes a finished build's materials out of the stash, once. 409 if the build isn't finished. See Build Completion & Stash Decrement |
@@ -132,7 +132,7 @@ Caching is a byte-exact prefix match, so prompts are ordered by how often each p
 
 ## Shared Design Vocabulary
 
-`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` block, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
+`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
 
 The Make page imports `VALID_STYLES` / `STYLE_LABELS` / `STYLE_DESCRIPTIONS` from the same module for its style selector, so the UI cannot offer a style the API would reject.
 
@@ -156,7 +156,7 @@ Every value comes from the image, not from the source board's keyword tags (thos
 
 `src/lib/assembly.ts` holds everything runtime about it: `validateAssembly()` (called from `validateDesign()` in `/api/make`, so failures feed the existing one-shot repair retry; called again on the parsed blueprint in the codesign page, which streams and so has no retry — an invalid assembly is dropped there), `normaliseAssembly()` and the branched layout maths. The prompt schema and rules live in `designVocab.ts` as `ASSEMBLY_SCHEMA_TEXT` (pretty, for `/api/make`), `ASSEMBLY_SCHEMA_COMPACT` (one line, for the codesign blueprint) and `ASSEMBLY_RULES`; all three derive from one shape object so the routes cannot drift.
 
-`src/components/Schematic.tsx` picks its layout from `normaliseAssembly()`: null (no assembly, `form: 'strand'`, or an unusable shape) renders the original single column, anything else renders the branched diagram — an anchor glyph at top centre with each strand hanging below it. `builds.design` is jsonb and rows saved before this field exist, so the single column must stay the default.
+`src/components/Schematic.tsx` picks its layout: a usable branched assembly (`normaliseAssembly()`) draws the anchor glyph at top centre with each strand hanging below it; otherwise a strung piece with a `sequence` (`checkStrand()`) draws the strand layout (next section); anything else draws the original single column. `builds.design` is jsonb and rows saved before either field exist, so the single column must stay the default.
 
 Glyph radius scales with the matched stash bead's `size` via `src/lib/beadSize.ts`. `beads.size` is a **category** (`seed`/`small`/`medium`/`large`/`statement`), not a measurement — there is no millimetre column — so each category maps to the midpoint of its Calculator range; free text like `8mm` is read too. `medium` is the reference (scale 1), and an empty or unreadable size draws at the default radius, byte-identical to before. Findings never scale (their `size` is a gauge, length or ring diameter). Rows and the column margin widen only when a glyph is above the default radius. The size comes from the live stash, not from `builds.design`, so a design's diagram changes if the matched stash bead's size changes.
 
@@ -215,11 +215,25 @@ Build mode is device-first: `src/lib/buildProgress.ts` writes each change to loc
 
 Make and Co-design save every design to `builds` as a `draft` the moment it arrives, through `createDraftSaver()` (`src/lib/draftSaver.ts`). An adjustment updates the same row; a new design (or, in Co-design, a changed title or piece type) starts another. Make keeps the id in the URL (`/make?design=<id>`) so a refresh reopens it, and only clears the design on screen once its replacement has arrived.
 
+## Strand Sequence & Length
+
+`sequence` is an optional top-level field, required by the prompts for a necklace, bracelet or anklet: `{ lengthCm, segments: [{ repeat, elements: [{ item, quantity } | { item, lengthCm }] }] }`, the strand from one clasp end to the other. Every item must be in `components[]`, and an item's sequence total must not exceed its component quantity. `src/lib/sequence.ts` reads it (`normaliseSequence()`), estimates the finished length (`estimateStrandLength()`) and validates it for `/api/make`'s retry (`validateSequence()`).
+
+**Bead sizes are categories and must never be required**, so lengths are ranges: each category maps to the range in the Calculator's size guide (seed beads by their length along the hole), times a shape factor (a rondelle takes half to three-quarters of its size along the strand), plus 1–2.5cm for the clasp. Typed sizes are read too (`8mm`, `6x4mm`, `11/0`). A strand is rejected only when even the most generous reading misses the target by 10% (`lengthStatus()` → `short`/`long`); anything closer is left to the maker's ruler, which is why the prompt asks for repeating steps written to a length. A bead with no readable size makes the status `unknown`, never `short`. Show the middle of the range first (`midCm()`) and the range after it.
+
+The Make and Co-design pages show the same check (`checkStrand()`), and `designProblems()` turns it and the stash check into sentences Co-design can send back with "Ask to fix these", since its streaming route has no retry.
+
+## Stash Check
+
+"All in stash" is worked out by `checkComponents()` in `src/lib/stashCheck.ts`, never read from the model's `materialsCheck.allAvailable`. It matches names exactly (trim + lowercase, like the stash decrement) and gives each item `ok`, `short`, `missing`, `assumed` (a basic finding not in the stash — allowed, but it means the design is *not* all in stash) or `unmeasured`. Chain and wire are measured by length: a component's `lengthCm` against the length written in the stash row's size (`parseLengthCm()`: "1m", "45cm", "18in"). A chain row with no length recorded is `unmeasured` — in stash, but the length used can't be checked.
+
 ## Build Completion & Stash Decrement
 
 A finished build offers to subtract the materials used from the stash until it has been done (`builds.stash_updated_at`). `POST /api/builds/stash` matches `design.components[].item` against bead and finding **names** using a trim + lowercase comparison, checking beads first, then findings (`planStashDecrements()`). Rows that share a name are drained in order. Unmatched components are skipped, and quantities are rounded to whole numbers and floor at 0.
 
 The subtraction runs in one transaction in the `take_build_from_stash` database function (README SQL), which also sets `stash_updated_at` — so it happens once, all or nothing. Do not go back to one PATCH per row from the client. Because matching is name-based, a design component whose wording drifts from the stash entry will simply not decrement. Keep that in mind before relying on stash counts being exact.
+
+Chain and wire come off by length (`planStash()`): a measured row of one piece has the cut taken off its size ("1m" → "55cm"; once less than 1cm would be left, the piece itself is taken), a row of several equal pieces loses whole pieces, and a row with no recorded length — or a design that gives no `lengthCm` — is left alone and returned in `notCounted`, which build mode names. Taking the whole chain for a 45cm cut was the bug this replaced.
 
 ## Styling Conventions
 

@@ -15,6 +15,8 @@ import { EMPTY_BRIEF, splitBrief, withBrief, type MakeBrief } from '@/lib/makeBr
 import type { Assembly } from '@/lib/assembly'
 import { guardDesign } from '@/lib/builds'
 import { createDraftSaver } from '@/lib/draftSaver'
+import { allInStash as coveredByStash, checkComponents, describeLine, norm, type StashLine } from '@/lib/stashCheck'
+import { checkStrand, formatRangeCm, midCm } from '@/lib/sequence'
 
 // The brief is a sentence (2026-10 redesign): "Make me a [piece] that feels
 // [mood], with [time] at the bench." Each underlined word cycles through its
@@ -350,9 +352,15 @@ export default function MakePage() {
   const pieceIdx = Math.max(0, pieceTypes.findIndex(p => p.value === pieceType))
   const moodIdx = Math.max(0, moods.findIndex(m => m.value === mood))
   const timeIdx = Math.max(0, times.findIndex(t => t.value === timeAvailable))
-  const allInStash = design?.materialsCheck?.allAvailable !== false
+  // Worked out here against the stash, not taken from the model's own claim.
+  const stashKnown = stashLoaded && !stashError && !signedOut
+  const stashLines: StashLine[] = design && stashKnown ? checkComponents(design.components || [], beads, findings) : []
+  const lineFor = new Map(stashLines.map(l => [norm(l.item), l]))
+  const allInStash = stashKnown && coveredByStash(stashLines)
+  const assumed = stashLines.filter(l => l.status === 'assumed').map(l => l.item)
+  const lacking = stashLines.filter(l => l.status === 'short' || l.status === 'missing').length
+  const strand = design && stashKnown ? checkStrand(design, beads, findings) : null
   const stashByName = new Map(beads.map(b => [b.name.trim().toLowerCase(), b]))
-  const findingByName = new Map(findings.map(f => [f.name.trim().toLowerCase(), f]))
   const colours = design ? stepColours(design.steps, beads) : []
 
   return (
@@ -449,9 +457,11 @@ export default function MakePage() {
                     {design.difficulty && <span className="tag">{design.difficulty}</span>}
                     {design.estimatedTime && <span className="tag">{design.estimatedTime}</span>}
                     {design.pieceType && <span className="tag">{design.pieceType}</span>}
-                    {allInStash
+                    {stashKnown && (allInStash
                       ? <span className="tag" style={{ color: 'var(--sage)' }}>● All in stash</span>
-                      : <span className="tag" style={{ color: 'var(--ochre)' }}>● Check materials</span>}
+                      : lacking > 0
+                        ? <span className="tag" style={{ color: 'var(--ochre)' }}>● {lacking} short or missing</span>
+                        : <span className="tag" style={{ color: 'var(--tan)' }}>● In stash, plus {assumed.length} basic{assumed.length === 1 ? '' : 's'}</span>)}
                   </div>
                   <h2 id="design-h" className="display d-1" style={{ fontSize: 'var(--fs-display-xl)', lineHeight: .9 }}>{design.title}</h2>
                   <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 'var(--fs-intro)', lineHeight: 1.45, color: 'var(--text2)', maxWidth: '50ch' }}>{design.description}</p>
@@ -501,13 +511,17 @@ export default function MakePage() {
                     <div className="panel-head"><span>Materials</span><span>Need / have</span></div>
                     <div style={{ padding: '6px 24px 16px' }}>
                       {(design.components || []).map((c, i) => {
-                        const key = typeof c.item === 'string' ? c.item.trim().toLowerCase() : ''
+                        const key = norm(c.item)
                         const bead = stashByName.get(key)
-                        const finding = bead ? undefined : findingByName.get(key)
-                        const have = bead ? bead.quantity : finding?.quantity
-                        const need = Number(c.quantity) || 0
-                        const ok = typeof have === 'number' && have >= need
+                        const line = lineFor.get(key)
+                        const have = line?.have ?? null
+                        const need = line?.need ?? (Number(c.quantity) || 0)
+                        const ok = line?.status === 'ok' || line?.status === 'unmeasured'
                         const form = bead ? beadFormFor(bead) : null
+                        const whereabouts = line?.status === 'assumed' ? 'Not in your stash: a basic you’ll need'
+                          : line?.status === 'missing' ? 'Not in your stash'
+                          : line?.status === 'short' ? `Short by ${Math.round((need - (have ?? 0)) * 10) / 10}${line.unit === 'cm' ? 'cm' : ''}`
+                          : ''
                         return (
                           <div key={i} className="row-line" style={{ alignItems: 'flex-start' }}>
                             <div style={{ width: 24, display: 'flex', justifyContent: 'center', paddingTop: 5 }}>
@@ -516,20 +530,34 @@ export default function MakePage() {
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                               <span style={{ color: 'var(--cream)', fontSize: 'var(--fs-md)' }}>{c.item}</span>
                               {typeof have === 'number' && (
-                                <div style={{ height: 2, background: 'var(--roast)', maxWidth: 200 }}>
+                                <div aria-hidden="true" style={{ height: 2, background: 'var(--roast)', maxWidth: 200 }}>
                                   <div style={{ height: 2, width: `${Math.min(100, have > 0 ? need / have * 100 : 100)}%`, background: ok ? 'var(--sage)' : 'var(--ochre)' }} />
                                 </div>
                               )}
+                              {whereabouts && <span style={{ fontSize: 'var(--fs-sm)', color: line?.status === 'assumed' ? 'var(--tan)' : 'var(--ochre)' }}>{whereabouts}</span>}
                               {c.note && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--meta)' }}>{c.note}</span>}
                             </div>
-                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xs)', letterSpacing: '.06em', whiteSpace: 'nowrap', color: typeof have === 'number' && !ok ? 'var(--ochre)' : 'var(--text2)' }}>
-                              {need}{typeof have === 'number' ? ` / ${have}` : ''}
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xs)', letterSpacing: '.06em', whiteSpace: 'nowrap', color: line && !ok && line.status !== 'assumed' ? 'var(--ochre)' : 'var(--text2)' }}>
+                              {line ? describeLine(line) : need}
                             </span>
                           </div>
                         )
                       })}
                     </div>
                   </div>
+                  {strand && (
+                    <div className="well" style={{ padding: '14px 24px' }}>
+                      <span className="eyebrow eyebrow--sm" style={{ color: strand.status === 'short' || strand.status === 'long' ? 'var(--ochre)' : 'var(--tan)' }}>Length</span>
+                      <p style={{ marginTop: 6, fontSize: 'var(--fs-md)' }}>
+                        About {midCm(strand.estimate)}cm with the clasp, for a {strand.targetCm}cm {design.pieceType || 'piece'}: anywhere from {formatRangeCm(strand.estimate)} by the exact size of your beads.{' '}
+                        {strand.status === 'fits' ? 'Measure as you string.'
+                          : strand.status === 'close' ? 'That’s near the target: measure as you string and adjust the last repeats.'
+                          : strand.status === 'short' ? 'That falls short even with your largest beads. Adjust it, e.g. “make it longer”.'
+                          : strand.status === 'long' ? 'That runs long even with your smallest beads. Adjust it, e.g. “make it shorter”.'
+                          : `Some beads have no size in your stash (${strand.estimate.unknown.join(', ')}), so measure as you string.`}
+                      </p>
+                    </div>
+                  )}
                   {design.materialsCheck?.notes && (
                     <div className="well" style={{ padding: '14px 24px' }}>
                       <span className="eyebrow eyebrow--sm" style={{ color: allInStash ? 'var(--tan)' : 'var(--ochre)' }}>Materials note</span>

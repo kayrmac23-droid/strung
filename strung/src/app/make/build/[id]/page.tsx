@@ -176,10 +176,15 @@ export default function BuildPage() {
       if (!res.ok) throw new Error('failed')
       setBuild(prev => (prev ? { ...prev, stash_updated_at: data.stash_updated_at ?? null } : prev))
       setStashOpen(false)
+      // Chain and wire whose length isn't recorded are left as they are.
+      const notCounted: string[] = Array.isArray(data.notCounted) ? data.notCounted.filter((n: unknown) => typeof n === 'string') : []
+      const leftAlone = notCounted.length
+        ? ` ${notCounted.join(', ')} ${notCounted.length === 1 ? 'was' : 'were'} left as ${notCounted.length === 1 ? 'it was' : 'they were'}: chain and wire come off by length, and your stash doesn’t record one. Add a length like “1m” to the item’s size to have it measured next time.`
+        : ''
       setStashNote(
-        data.already ? 'These materials were already taken out of your stash.'
+        (data.already ? 'These materials were already taken out of your stash.'
           : data.updated > 0 ? `Stash updated — ${data.updated} item${data.updated === 1 ? '' : 's'} subtracted.`
-          : 'Nothing was subtracted: no material matched a stash item by name with any left.'
+          : 'Nothing was subtracted: no material matched a stash item by name with any left.') + leftAlone
       )
     } catch {
       setStashNote('Couldn’t update your stash, so nothing was subtracted. Try again now, or later from the journal.')

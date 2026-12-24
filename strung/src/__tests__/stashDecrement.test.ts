@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planStashDecrements } from '@/lib/stashDecrement'
+import { planStash, planStashDecrements } from '@/lib/stashDecrement'
 
 const beads = [
   { id: 'b1', name: 'Amazonite rounds', quantity: 6 },
@@ -87,5 +87,35 @@ describe('planStashDecrements', () => {
 
   it('survives a null component', () => {
     expect(planStashDecrements([null, 'x'], beads, findings)).toEqual([])
+  })
+})
+
+describe('planStash: chain and wire by length', () => {
+  const chainRows = [
+    { id: 'c1', name: 'Gold cable chain', quantity: 1, type: 'chain', size: '1m' },
+    { id: 'c2', name: 'Silver curb chain', quantity: 1, type: 'chain', size: 'small' },
+    { id: 'c3', name: 'Brass rolo chain', quantity: 3, type: 'chain', size: '50cm' },
+  ]
+  const plan = (components: unknown[]) => planStash(components, [], chainRows)
+
+  it('cuts the length used off a measured chain instead of taking the whole chain', () => {
+    expect(plan([{ item: 'Gold cable chain', quantity: 1, lengthCm: 45 }])).toEqual({
+      targets: [{ table: 'findings', id: 'c1', used: 0, size: '55cm' }],
+      notCounted: [],
+    })
+  })
+
+  it('takes the piece once less than a centimetre is left', () => {
+    expect(plan([{ item: 'Gold cable chain', quantity: 1, lengthCm: 99.5 }]).targets).toEqual([{ table: 'findings', id: 'c1', used: 1 }])
+  })
+
+  it('uses whole pieces from a row of several equal lengths', () => {
+    expect(plan([{ item: 'Brass rolo chain', quantity: 1, lengthCm: 60 }]).targets).toEqual([{ table: 'findings', id: 'c3', used: 2 }])
+  })
+
+  it('leaves a chain alone, and names it, when no length is recorded', () => {
+    expect(plan([{ item: 'Silver curb chain', quantity: 1, lengthCm: 45 }])).toEqual({ targets: [], notCounted: ['Silver curb chain'] })
+    // An older design that counts chain in pieces can't say how much was cut either.
+    expect(plan([{ item: 'Gold cable chain', quantity: 1 }])).toEqual({ targets: [], notCounted: ['Gold cable chain'] })
   })
 })

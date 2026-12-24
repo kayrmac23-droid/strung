@@ -34,11 +34,24 @@ beforeEach(() => {
 describe('POST /api/builds/stash', () => {
   it('takes the materials out in one database call', async () => {
     const res = await post({ id: ID })
-    expect(await res.json()).toEqual({ updated: 2, stash_updated_at: '2026-12-23T00:00:00Z' })
+    expect(await res.json()).toEqual({ updated: 2, stash_updated_at: '2026-12-23T00:00:00Z', notCounted: [] })
     expect(rpc).toHaveBeenCalledTimes(1)
     expect(rpc).toHaveBeenCalledWith('take_build_from_stash', {
       p_build_id: ID,
       p_items: [{ table: 'beads', id: 'a', used: 10 }, { table: 'beads', id: 'b', used: 5 }],
+    })
+  })
+
+  it('cuts measured chain by length and names unmeasured chain', async () => {
+    tables.builds = { ...(tables.builds as object), components: [{ item: 'Gold chain', quantity: 1, lengthCm: 45 }, { item: 'Curb chain', quantity: 1, lengthCm: 20 }] }
+    tables.findings = [
+      { id: 'c1', name: 'Gold chain', quantity: 1, type: 'chain', size: '1m' },
+      { id: 'c2', name: 'Curb chain', quantity: 1, type: 'chain', size: 'small' },
+    ]
+    expect(await (await post({ id: ID })).json()).toMatchObject({ updated: 1, notCounted: ['Curb chain'] })
+    expect(rpc).toHaveBeenCalledWith('take_build_from_stash', {
+      p_build_id: ID,
+      p_items: [{ table: 'findings', id: 'c1', used: 0, size: '55cm' }],
     })
   })
 
@@ -55,7 +68,7 @@ describe('POST /api/builds/stash', () => {
 
   it('leaves the offer open when nothing matched', async () => {
     tables.beads = []
-    expect(await (await post({ id: ID })).json()).toEqual({ updated: 0, stash_updated_at: null })
+    expect(await (await post({ id: ID })).json()).toEqual({ updated: 0, stash_updated_at: null, notCounted: [] })
     expect(rpc).not.toHaveBeenCalled()
   })
 

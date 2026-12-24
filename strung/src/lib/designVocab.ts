@@ -95,6 +95,34 @@ export const ASSEMBLY_RULES = `ASSEMBLY — how the piece hangs together (the "a
     { "id": 3, "attachAt": "right", "repeat": 1, "elements": [{ "item": "freshwater pearls", "quantity": 3 }] } ] }
   Note the cabochon and pearls are strand elements hanging below; only the chandelier finding is the anchor.`
 
+// Optional for every design, expected for strung pieces. Without it a
+// necklace was drawn as one dot per component — six dots for a 36-bead strand,
+// with no counts or pattern — and its length was the model's own guess. With
+// it, code can draw the real strand and work out its length (src/lib/sequence.ts).
+const SEQUENCE_SCHEMA_SHAPE = {
+  lengthCm: 45,
+  segments: [
+    { repeat: 1, elements: [{ item: 'exact component name', quantity: 1 }] },
+  ],
+}
+
+export const SEQUENCE_SCHEMA_TEXT = `"sequence": ${JSON.stringify(SEQUENCE_SCHEMA_SHAPE, null, 2).replace(/\n/g, '\n  ')}`
+
+export const SEQUENCE_SCHEMA_COMPACT = `"sequence":${JSON.stringify(SEQUENCE_SCHEMA_SHAPE)}`
+
+export const SEQUENCE_RULES = `SEQUENCE — the strand, bead by bead (the "sequence" field):
+- REQUIRED for a necklace, bracelet or anklet. Omit it for every other piece type.
+- lengthCm is the finished length, clasp included. Bracelets are about 18cm, anklets 24cm and necklaces 40–45cm unless the brief or the design calls for another length.
+- segments run in order from one clasp end to the other and together list EVERY bead on the strand. A segment is a run of elements strung in that order, then repeated "repeat" times in a row. Write a repeating pattern once with its repeat count; write a focal or an end section as its own segment with repeat 1.
+- Each element names an item exactly as it appears in components[], with how many go on in a row. A section of chain is an element with "lengthCm" in place of "quantity".
+- An item's total in the sequence (quantity × repeat, summed over segments) must not exceed its quantity in components[].
+- The app works out the strand's length from the sequence using the stash's bead sizes, and rejects a strand that cannot reach lengthCm. Make the counts reach it.
+- Write the repeating step to a length as well as a count, e.g. "Repeat until the strand reaches 40cm, about 6 times", so the maker's ruler absorbs any error in bead size.`
+
+// Chain, wire and cord are used by length. Counted as pieces, cutting 45cm off a
+// metre of chain used to take the whole chain out of the stash.
+export const COMPONENT_LENGTH_RULE = `For chain, wire and cord in components[], add "lengthCm": the centimetres to cut, with quantity 1. Leave lengthCm out for everything else.`
+
 export const VALID_STYLES = [
   'vintage_brass',
   'delicate_gold',

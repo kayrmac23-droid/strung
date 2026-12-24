@@ -15,6 +15,8 @@ import { readTextStream } from '@/lib/streamText'
 import { trimChatHistory } from '@/lib/chatMessages'
 import { STREAM_ERROR_MARKER } from '@/lib/apiRequest'
 import { createDraftSaver } from '@/lib/draftSaver'
+import { allInStash, checkComponents, describeLine, norm } from '@/lib/stashCheck'
+import { checkStrand, designProblems, formatRangeCm, midCm, type Sequence } from '@/lib/sequence'
 
 type ImageBlock = { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
 type TextBlock = { type: 'text'; text: string }
@@ -44,8 +46,9 @@ interface Blueprint {
   estimatedTime: string
   pieceType: string
   materialsCheck?: { allAvailable: boolean; notes: string }
-  components: { item: string; quantity: number; note: string }[]
+  components: { item: string; quantity: number; note: string; lengthCm?: number }[]
   assembly?: Assembly
+  sequence?: Sequence
   steps: BlueprintStep[]
 }
 
@@ -143,6 +146,7 @@ export default function CoDesignPage() {
   const [signedOut, setSignedOut] = useState(false)
   const [beads, setBeads] = useState<BeadItem[]>([])
   const [findings, setFindings] = useState<FindingItem[]>([])
+  const [stashLoaded, setStashLoaded] = useState(false)
   const [view, setView] = useState<'visual' | 'schematic'>('schematic')
   const [pendingImage, setPendingImage] = useState<{ base64: string; mediaType: string; dataUrl: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -169,6 +173,7 @@ export default function CoDesignPage() {
       const d = await res.json()
       setBeads(d.beads || [])
       setFindings(d.findings || [])
+      setStashLoaded(true)
     })().catch(() => {})
   }, [])
 
@@ -345,6 +350,15 @@ export default function CoDesignPage() {
     if (!id) setSaveError('Couldn’t save this to your journal. Try again.')
   }
 
+  // The same stash and length check as Make. Make sends problems back to the
+  // model for one repair; this route streams, so the maker sees them and can
+  // send them back with one tap.
+  const stashLines = blueprint && stashLoaded ? checkComponents(blueprint.components ?? [], beads, findings) : []
+  const lineFor = new Map(stashLines.map(l => [norm(l.item), l]))
+  const strand = blueprint && stashLoaded ? checkStrand(blueprint, beads, findings) : null
+  const problems = designProblems(stashLines, strand)
+  const assumed = stashLines.filter(l => l.status === 'assumed').map(l => l.item)
+
   return (
     <>
       <Nav />
@@ -490,7 +504,9 @@ export default function CoDesignPage() {
                     <h2 className="display" style={{ fontSize: 'var(--fs-heading)', lineHeight: 1, letterSpacing: '-.02em' }}>{blueprint.title}</h2>
                     <span className="eyebrow eyebrow--sm" style={{ color: 'var(--tan)', letterSpacing: '.12em' }}>
                       {[blueprint.pieceType, blueprint.difficulty, blueprint.estimatedTime].filter(Boolean).join(' · ')}
-                      {blueprint.materialsCheck && !blueprint.materialsCheck.allAvailable && <span style={{ color: 'var(--ochre)' }}> · Check materials</span>}
+                      {stashLoaded && (problems.length > 0
+                        ? <span style={{ color: 'var(--ochre)' }}> · Check materials</span>
+                        : allInStash(stashLines) ? <span style={{ color: 'var(--sage)' }}> · All in stash</span> : null)}
                     </span>
                     {blueprint.description && <p className="aside-line" style={{ color: 'var(--text2)' }}>{blueprint.description}</p>}
                     {blueprint.colourStory && (
@@ -505,13 +521,39 @@ export default function CoDesignPage() {
                         <p style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>{blueprint.materialsCheck.notes}</p>
                       </div>
                     )}
+                    {problems.length > 0 && (
+                      <div className="well" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <span className="eyebrow eyebrow--sm" style={{ color: 'var(--ochre)' }}>Against your stash</span>
+                        <ul style={{ fontSize: 'var(--fs-sm)', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {problems.map(p => <li key={p}>{p[0].toUpperCase() + p.slice(1)}.</li>)}
+                        </ul>
+                        <button type="button" className="btn-outline" style={{ alignSelf: 'flex-start' }} disabled={loading}
+                          onClick={() => send(`Please fix the blueprint against my stash: ${problems.join('; ')}.`)}>
+                          Ask to fix these
+                        </button>
+                      </div>
+                    )}
+                    {strand && (
+                      <p style={{ fontSize: 'var(--fs-sm)', color: strand.status === 'short' || strand.status === 'long' ? 'var(--ochre)' : 'var(--text2)' }}>
+                        Length: about {midCm(strand.estimate)}cm with the clasp ({formatRangeCm(strand.estimate)} by exact bead size), for {strand.targetCm}cm.{strand.status !== 'short' && strand.status !== 'long' ? ' Measure as you string.' : ''}
+                      </p>
+                    )}
+                    {assumed.length > 0 && (
+                      <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--tan)' }}>Not in your stash, assumed you have: {assumed.join(', ')}.</p>
+                    )}
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      {(blueprint.components ?? []).map((c, i) => (
-                        <div key={i} className="row-line" style={{ padding: '9px 0', fontSize: 'var(--fs-md)', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                          <span style={{ color: 'var(--cream)' }}>{c.item}{c.note && <span style={{ display: 'block', fontSize: 'var(--fs-xs)', color: 'var(--meta)' }}>{c.note}</span>}</span>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xs)', color: 'var(--tan)' }}>×{c.quantity}</span>
-                        </div>
-                      ))}
+                      {(blueprint.components ?? []).map((c, i) => {
+                        const line = lineFor.get(norm(c.item))
+                        const bad = line?.status === 'short' || line?.status === 'missing'
+                        return (
+                          <div key={i} className="row-line" style={{ padding: '9px 0', fontSize: 'var(--fs-md)', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                            <span style={{ color: 'var(--cream)' }}>{c.item}{c.note && <span style={{ display: 'block', fontSize: 'var(--fs-xs)', color: 'var(--meta)' }}>{c.note}</span>}</span>
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-2xs)', color: bad ? 'var(--ochre)' : 'var(--tan)', whiteSpace: 'nowrap' }}>
+                              {line && line.status !== 'assumed' && line.status !== 'missing' ? describeLine(line) : `×${c.quantity}`}
+                            </span>
+                          </div>
+                        )
+                      })}
                     </div>
                     {(blueprint.steps ?? []).length > 0 && (
                       <details className="steps-details">
