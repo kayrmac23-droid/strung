@@ -7,23 +7,30 @@
     "board": "DIY JEWELLERY BEADS",
     "board_url": "https://au.pinterest.com/kayrmac23/diy-jewellery-beads/",
     "captured": "2026-10-02",
-    "pins_captured": 157
+    "pins_captured": 173,
+    "updates": [
+      {
+        "captured": "2026-12-27",
+        "refs": "pin-158 to pin-173",
+        "note": "Pins added to the board since the first capture, appended after it rather than in board order. Pinterest now publishes opaque pin ids, so these carry those. One added pin, a colour-palette cheat sheet, was left out."
+      }
+    ]
   },
   "tagged_from": "the board images themselves; the source JSON supplied pin ids, urls, titles and sites only",
   "counts": {
-    "total": 157,
-    "tagged": 149,
+    "total": 173,
+    "tagged": 165,
     "excluded_tutorial": 6,
     "duplicate": 2
   },
   "caveats": [
     "Source keyword tags were treated as unreliable and were not used; every tag here comes from the image.",
-    "Material names are visual guesses. confidence is \"uncertain\" on 232 of 315 material entries; read `alternatives` as equally plausible and never present a material as fact.",
-    "metal_confidence is \"uncertain\" on 126 of 149 records. Gold-fill, gold plate and vermeil cannot be told apart from a photograph; neither can brass from bronze, nor sterling from plated silver.",
+    "Material names are visual guesses. confidence is \"uncertain\" on 262 of 365 material entries; read `alternatives` as equally plausible and never present a material as fact.",
+    "metal_confidence is \"uncertain\" on 136 of 165 records. Gold-fill, gold plate and vermeil cannot be told apart from a photograph; neither can brass from bronze, nor sterling from plated silver.",
     "No measurement was taken. dimensions.range_mm is null unless a hand or finger gave a scale reference, and where present it is a rough estimate flagged with estimated: true.",
     "Several flat-lay crops cannot be resolved into bracelet vs necklace; those carry piece_type \"unknown\" or a low tag_confidence.",
     "tag_confidence is \"low\" on 15 records, mostly low-resolution or multi-piece source images.",
-    "strung_style_affinity maps a reference onto the four styles the app already ships. It is a lookup convenience; many references sit outside all four and the nearest match is recorded, not a claim that the reference belongs there."
+    "strung_style_affinity maps a reference onto four of the eight styles the app ships (the pool predates the other four). It is a lookup convenience; many references sit outside those four and the nearest match is recorded, not a claim that the reference belongs there."
   ],
   "vocabulary": {
     "piece_type": [
@@ -306,6 +313,7 @@
       "crystal",
       "czech_glass",
       "czech_glass_picasso",
+      "dalmatian_jasper",
       "dendritic_agate",
       "dyed_jade",
       "emerald",
@@ -324,10 +332,12 @@
       "impression_jasper",
       "indian_agate",
       "iolite",
+      "kiwi_quartz",
       "kyanite",
       "labradorite",
       "lampwork_glass",
       "lapis_lazuli",
+      "lava",
       "lavender_amethyst",
       "leather",
       "lemon_quartz",
@@ -346,6 +356,7 @@
       "opalite",
       "pave_set_stone",
       "peach_moonstone",
+      "petrified_wood",
       "picture_jasper",
       "pink_amethyst",
       "pink_tourmaline",
@@ -13823,6 +13834,1564 @@
       },
       "notes": "Randomised multicolour micro strand, muted rather than bright — the quiet version of the rainbow bracelets in images 64 and 65.",
       "tag_confidence": "medium"
+    },
+    {
+      "ref_id": "pin-158",
+      "image_number": 158,
+      "pin_id": "e1_AfqPShyDOeyARVgUnY4X2EIX5myZmBZ8IS3jUVbnBJe2pJX9bi6p",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShyDOeyARVgUnY4X2EIX5myZmBZ8IS3jUVbnBJe2pJX9bi6p/",
+      "image_url": "https://i.pinimg.com/736x/9c/49/91/9c499120aeff0be4266f0c6e9b8a0dfd.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "on_display",
+      "form": "hoop_fringe",
+      "scale": "statement",
+      "symmetry": "mirrored",
+      "density": "dense",
+      "construction": [
+        "frame_formed",
+        "chain_fringe",
+        "briolette_wrap",
+        "headpin_dangle"
+      ],
+      "components": [
+        "ear_wire",
+        "hoop_frame",
+        "chain",
+        "coin_bead",
+        "faceted_rondelle",
+        "round_bead",
+        "briolette"
+      ],
+      "materials": [
+        {
+          "name": "mother_of_pearl",
+          "confidence": "uncertain",
+          "alternatives": [
+            "grey_moonstone",
+            "shell"
+          ]
+        },
+        {
+          "name": "lapis_lazuli",
+          "confidence": "uncertain",
+          "alternatives": [
+            "sodalite",
+            "dyed_jasper"
+          ]
+        },
+        {
+          "name": "aquamarine",
+          "confidence": "uncertain",
+          "alternatives": [
+            "apatite",
+            "czech_glass"
+          ]
+        },
+        {
+          "name": "opalite",
+          "confidence": "uncertain",
+          "alternatives": [
+            "rainbow_moonstone"
+          ]
+        },
+        {
+          "name": "prehnite",
+          "confidence": "uncertain",
+          "alternatives": [
+            "moss_aquamarine",
+            "dendritic_agate"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "oxidised_silver"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "sterling_silver",
+        "gunmetal"
+      ],
+      "palette": [
+        "navy",
+        "aqua",
+        "sage",
+        "clear"
+      ],
+      "finish": [
+        "oxidised",
+        "faceted",
+        "translucent",
+        "polished"
+      ],
+      "motifs": [
+        "hoop",
+        "fringe",
+        "teardrop"
+      ],
+      "style_tags": [
+        "bohemian",
+        "coastal",
+        "modern_artisan"
+      ],
+      "strung_style_affinity": [
+        "bohemian"
+      ],
+      "technique_hints": [
+        "Frame Forming",
+        "Wrapped Loop",
+        "Briolette Wrap",
+        "Linked Chain"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Open horseshoe frame with the chain swagged between its two ends; the frame carries a coin bead inside and the chain carries all the fringe.",
+      "tag_confidence": "medium"
+    },
+    {
+      "ref_id": "pin-159",
+      "image_number": 159,
+      "pin_id": "e1_AfqPShzyP2DVTw09j8uGBIcl9PVC1cBwZWsPU5zcAChStq16efa0",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzyP2DVTw09j8uGBIcl9PVC1cBwZWsPU5zcAChStq16efa0/",
+      "image_url": "https://i.pinimg.com/736x/b9/55/c8/b955c8694c12778da9097184fc5d6157.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "bracelet",
+      "shot_type": "flat_lay",
+      "form": "strand",
+      "scale": "delicate",
+      "symmetry": "asymmetric",
+      "density": "sparse",
+      "construction": [
+        "linked_chain",
+        "wire_wrapped_link",
+        "chain_extender"
+      ],
+      "components": [
+        "faceted_rondelle",
+        "wire_wrapped_link",
+        "clasp",
+        "extender_chain"
+      ],
+      "materials": [
+        {
+          "name": "garnet",
+          "confidence": "uncertain",
+          "alternatives": [
+            "rhodolite_garnet",
+            "glass"
+          ]
+        },
+        {
+          "name": "blue_topaz",
+          "confidence": "uncertain",
+          "alternatives": [
+            "aquamarine",
+            "glass"
+          ]
+        },
+        {
+          "name": "iolite",
+          "confidence": "uncertain",
+          "alternatives": [
+            "blue_sapphire",
+            "glass"
+          ]
+        },
+        {
+          "name": "prehnite",
+          "confidence": "uncertain",
+          "alternatives": [
+            "peridot",
+            "glass"
+          ]
+        },
+        {
+          "name": "rainbow_moonstone",
+          "confidence": "uncertain",
+          "alternatives": [
+            "clear_quartz"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "gold_filled",
+        "gold_plated"
+      ],
+      "palette": [
+        "wine_red",
+        "pale_blue",
+        "navy",
+        "sage",
+        "clear"
+      ],
+      "finish": [
+        "faceted",
+        "translucent",
+        "polished"
+      ],
+      "motifs": [],
+      "style_tags": [
+        "minimal_dainty",
+        "classic_elegant"
+      ],
+      "strung_style_affinity": [
+        "delicate_gold"
+      ],
+      "technique_hints": [
+        "Linked Chain",
+        "Wrapped Loop"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Five stones in a fixed repeating order, one bead per link. The order is the whole design.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-160",
+      "image_number": 160,
+      "pin_id": "e1_AfqPShxY6sM2k9PMTMzEEAbEHwNYBYWYYxCn5r04hRi6NpA7aca5",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShxY6sM2k9PMTMzEEAbEHwNYBYWYYxCn5r04hRi6NpA7aca5/",
+      "image_url": "https://i.pinimg.com/736x/12/05/f7/1205f757637c67f5c6896c79a8d26c5c.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "necklace",
+      "shot_type": "flat_lay",
+      "form": "strand",
+      "scale": "medium",
+      "symmetry": "asymmetric",
+      "density": "dense",
+      "construction": [
+        "strung_on_cord",
+        "station_spacing"
+      ],
+      "components": [
+        "oval_bead",
+        "round_bead",
+        "cube_bead",
+        "spacer_bead"
+      ],
+      "materials": [
+        {
+          "name": "glass",
+          "confidence": "uncertain",
+          "alternatives": [
+            "acrylic",
+            "smoky_quartz"
+          ]
+        },
+        {
+          "name": "green_jade",
+          "confidence": "uncertain",
+          "alternatives": [
+            "frosted_glass",
+            "prehnite"
+          ]
+        },
+        {
+          "name": "czech_glass",
+          "confidence": "uncertain",
+          "alternatives": [
+            "garnet",
+            "wood"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "brass",
+        "gold_plated"
+      ],
+      "palette": [
+        "brown",
+        "cream",
+        "burgundy"
+      ],
+      "finish": [
+        "faceted",
+        "matte",
+        "translucent",
+        "metallic"
+      ],
+      "motifs": [
+        "geometric"
+      ],
+      "style_tags": [
+        "vintage_romantic",
+        "classic_elegant"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass"
+      ],
+      "technique_hints": [
+        "Stringing"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Unfinished strand: a clear cord tail is still showing. Large faceted ovals between frosted rounds and small faceted metal cubes.",
+      "tag_confidence": "medium"
+    },
+    {
+      "ref_id": "pin-161",
+      "image_number": 161,
+      "pin_id": "e1_AfqPShweG1ej6XUzmLSuPTZKwiziIVSKzFCrFs89S4VPlvwiUJz7",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShweG1ej6XUzmLSuPTZKwiziIVSKzFCrFs89S4VPlvwiUJz7/",
+      "image_url": "https://i.pinimg.com/736x/77/1d/70/771d7010d43baff7867f023baa227fc7.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "necklace",
+      "shot_type": "flat_lay",
+      "form": "strand",
+      "scale": "statement",
+      "symmetry": "asymmetric",
+      "density": "dense",
+      "construction": [
+        "strung_on_wire",
+        "colour_blocking",
+        "chain_section",
+        "bezel_set_focal",
+        "briolette_wrap",
+        "chain_extender",
+        "headpin_dangle"
+      ],
+      "components": [
+        "faceted_round",
+        "faceted_rondelle",
+        "spacer_bead",
+        "tube_bead",
+        "chain",
+        "bezel_set_stone",
+        "briolette",
+        "branded_tag",
+        "clasp",
+        "extender_chain"
+      ],
+      "materials": [
+        {
+          "name": "labradorite",
+          "confidence": "likely",
+          "alternatives": [
+            "spectrolite"
+          ]
+        },
+        {
+          "name": "lapis_lazuli",
+          "confidence": "uncertain",
+          "alternatives": [
+            "sodalite",
+            "dyed_jasper"
+          ]
+        },
+        {
+          "name": "pyrite",
+          "confidence": "uncertain",
+          "alternatives": [
+            "gold_hematite"
+          ]
+        },
+        {
+          "name": "mother_of_pearl",
+          "confidence": "uncertain",
+          "alternatives": [
+            "shell",
+            "cream_jasper"
+          ]
+        },
+        {
+          "name": "grey_moonstone",
+          "confidence": "uncertain",
+          "alternatives": [
+            "labradorite",
+            "grey_agate"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "gold_filled",
+        "gold_plated"
+      ],
+      "palette": [
+        "navy",
+        "grey",
+        "cream",
+        "cobalt",
+        "taupe"
+      ],
+      "finish": [
+        "faceted",
+        "polished",
+        "iridescent",
+        "metallic"
+      ],
+      "motifs": [
+        "teardrop",
+        "colour_block"
+      ],
+      "style_tags": [
+        "bohemian",
+        "natural_organic",
+        "classic_elegant"
+      ],
+      "strung_style_affinity": [
+        "bohemian",
+        "delicate_gold"
+      ],
+      "technique_hints": [
+        "Stringing",
+        "Crimping",
+        "Briolette Wrap",
+        "Wrapped Loop"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Short uneven colour blocks run the whole strand, then it opens into bare chain with tiny dangles just above the pendant so the focal has air around it.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-162",
+      "image_number": 162,
+      "pin_id": "e1_AfqPShy79YmcWFac5ZNCwzZiNY71gC6PLaXWqus4QoSW5S4eWO-U",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShy79YmcWFac5ZNCwzZiNY71gC6PLaXWqus4QoSW5S4eWO-U/",
+      "image_url": "https://i.pinimg.com/736x/50/74/8b/50748b5256c5a33045a3bc33853d4680.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "pair",
+      "form": "chandelier",
+      "scale": "statement",
+      "symmetry": "mirrored",
+      "density": "dense",
+      "construction": [
+        "chandelier_finding",
+        "headpin_dangle",
+        "bead_cap_stack"
+      ],
+      "components": [
+        "ear_wire",
+        "chandelier_finding",
+        "filigree_link",
+        "melon_bead",
+        "bicone_crystal",
+        "round_bead",
+        "charm"
+      ],
+      "materials": [
+        {
+          "name": "czech_glass_picasso",
+          "confidence": "likely",
+          "alternatives": [
+            "czech_glass"
+          ]
+        },
+        {
+          "name": "crystal",
+          "confidence": "likely",
+          "alternatives": [
+            "czech_glass",
+            "swarovski_crystal"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "antiqued_brass"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "bronze"
+      ],
+      "palette": [
+        "teal",
+        "plum",
+        "magenta"
+      ],
+      "finish": [
+        "antiqued",
+        "picasso",
+        "faceted",
+        "polished"
+      ],
+      "motifs": [
+        "filigree",
+        "teardrop",
+        "paddle",
+        "fringe"
+      ],
+      "style_tags": [
+        "bohemian",
+        "vintage_romantic"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass",
+        "bohemian"
+      ],
+      "technique_hints": [
+        "Simple Loop",
+        "Jump Ring"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Flat metal paddles end every dangle, so the fringe reads as metal with colour above it. One teal bead repeats the focal inside a plum fringe.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-163",
+      "image_number": 163,
+      "pin_id": "e1_AfqPShzSdZtUq9EOhjS6Rmuz2c9ijarleoHnC9B_HhzkvaeppQhM",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzSdZtUq9EOhjS6Rmuz2c9ijarleoHnC9B_HhzkvaeppQhM/",
+      "image_url": "https://i.pinimg.com/736x/f1/1a/3d/f11a3dbde2d40fc25b1941c84d957f28.jpg",
+      "source_title": "Серьги с кварцем Киви, яшмой, лавой и гематитом",
+      "source_site": "vk.ru",
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "pair",
+      "form": "linear_drop",
+      "scale": "statement",
+      "symmetry": "mirrored",
+      "density": "moderate",
+      "construction": [
+        "wire_wrapped_frame",
+        "chain_drop",
+        "linked_chain",
+        "tassel"
+      ],
+      "components": [
+        "lever_back",
+        "rhinestone_rondelle",
+        "oval_bead",
+        "wire_frame",
+        "round_bead",
+        "micro_bead",
+        "chain",
+        "tube_bead"
+      ],
+      "materials": [
+        {
+          "name": "dalmatian_jasper",
+          "confidence": "likely",
+          "alternatives": [
+            "dendritic_agate"
+          ]
+        },
+        {
+          "name": "lava",
+          "confidence": "likely",
+          "alternatives": [
+            "black_onyx"
+          ]
+        },
+        {
+          "name": "crystal",
+          "confidence": "likely",
+          "alternatives": [
+            "black_onyx"
+          ]
+        },
+        {
+          "name": "kiwi_quartz",
+          "confidence": "likely",
+          "alternatives": [
+            "dendritic_agate"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "gold_plated"
+      ],
+      "palette": [
+        "black",
+        "cream",
+        "grey"
+      ],
+      "finish": [
+        "matte",
+        "raw",
+        "faceted",
+        "polished"
+      ],
+      "motifs": [
+        "frame",
+        "tassel",
+        "geometric"
+      ],
+      "style_tags": [
+        "modern_artisan",
+        "bohemian"
+      ],
+      "strung_style_affinity": [
+        "bohemian"
+      ],
+      "technique_hints": [
+        "Wire Wrapping",
+        "Linked Chain",
+        "Wrapped Loop"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "The image caption lists dalmatian jasper, lava, crystal and \"Kiwi\" quartz with gold-plated findings, so these are the seller's names rather than a visual guess. Concentric wrapped rings over an uneven chain tassel.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-164",
+      "image_number": 164,
+      "pin_id": "e1_AfqPShyFHUwq6-LwIDyScvtkmXE_YPThSVr0UtkY3mxDd1ylBZW5",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShyFHUwq6-LwIDyScvtkmXE_YPThSVr0UtkY3mxDd1ylBZW5/",
+      "image_url": "https://i.pinimg.com/736x/f3/c0/c3/f3c0c3014acc8f761f8f2bdd60218651.jpg",
+      "source_title": "Boho Czech Glass Earrings, Antique Bronze Tribal Style, Pale Blue Accessories. - Etsy",
+      "source_site": "etsy.com",
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "flat_lay",
+      "form": "linear_drop",
+      "scale": "medium",
+      "symmetry": "mirrored",
+      "density": "moderate",
+      "construction": [
+        "strung_on_wire",
+        "frame_formed",
+        "headpin_dangle"
+      ],
+      "components": [
+        "ear_wire",
+        "seed_bead",
+        "melon_bead",
+        "tube_bead",
+        "round_bead",
+        "hoop_frame",
+        "spacer_bead"
+      ],
+      "materials": [
+        {
+          "name": "czech_glass_picasso",
+          "confidence": "likely",
+          "alternatives": [
+            "czech_glass"
+          ]
+        },
+        {
+          "name": "czech_glass",
+          "confidence": "likely",
+          "alternatives": [
+            "ceramic"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "antiqued_brass"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "bronze",
+        "copper"
+      ],
+      "palette": [
+        "turquoise",
+        "teal",
+        "brown"
+      ],
+      "finish": [
+        "picasso",
+        "metallic",
+        "antiqued"
+      ],
+      "motifs": [
+        "teardrop",
+        "geometric"
+      ],
+      "style_tags": [
+        "bohemian",
+        "rustic_earthy"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass",
+        "bohemian"
+      ],
+      "technique_hints": [
+        "Stringing",
+        "Simple Loop",
+        "Jump Ring"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "The teardrop frame is made of strung seed beads, not bent wire. A small ring at the base hangs a second three-bead drop.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-165",
+      "image_number": 165,
+      "pin_id": "e1_AfqPShz2Eo421D6B5orDeR2bPjyDDAz5VRSMl_zB_g2Ix0dnts_O",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShz2Eo421D6B5orDeR2bPjyDDAz5VRSMl_zB_g2Ix0dnts_O/",
+      "image_url": "https://i.pinimg.com/736x/28/a2/32/28a2323abaf9612517576f4cffd737ba.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "in_hand",
+      "form": "linear_drop",
+      "scale": "medium",
+      "symmetry": "mirrored",
+      "density": "dense",
+      "construction": [
+        "bead_cap_stack",
+        "wire_wrapped_link",
+        "wire_coiling",
+        "headpin_dangle"
+      ],
+      "components": [
+        "ear_wire",
+        "round_bead",
+        "bead_cap",
+        "spacer_bead",
+        "teardrop_bead",
+        "wire_wrapped_link"
+      ],
+      "materials": [
+        {
+          "name": "mixed_agate",
+          "confidence": "uncertain",
+          "alternatives": [
+            "lampwork_glass",
+            "picture_jasper"
+          ]
+        },
+        {
+          "name": "glass",
+          "confidence": "uncertain",
+          "alternatives": [
+            "ceramic",
+            "impression_jasper"
+          ]
+        },
+        {
+          "name": "czech_glass",
+          "confidence": "uncertain",
+          "alternatives": [
+            "lampwork_glass"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "antiqued_copper"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "antiqued_brass"
+      ],
+      "palette": [
+        "amber",
+        "ochre",
+        "grey",
+        "navy"
+      ],
+      "finish": [
+        "antiqued",
+        "translucent",
+        "polished"
+      ],
+      "motifs": [
+        "flower",
+        "teardrop"
+      ],
+      "style_tags": [
+        "rustic_earthy",
+        "vintage_romantic",
+        "natural_organic"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass"
+      ],
+      "technique_hints": [
+        "Wrapped Loop",
+        "Wire Coiling",
+        "Wire Wrapping"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Petal cap turned upside down over an amber drop makes a flower bud. Thick, visible wire coils are treated as beads in their own right.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-166",
+      "image_number": 166,
+      "pin_id": "e1_AfqPShzpBnWVpt_bHx_4xBhuSqT_ZwNAf72Sj9n-ogWpbzHi4Q1Z",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzpBnWVpt_bHx_4xBhuSqT_ZwNAf72Sj9n-ogWpbzHi4Q1Z/",
+      "image_url": "https://i.pinimg.com/736x/a7/08/f1/a708f1b1f02b4afcaaa457f2d8d91294.jpg",
+      "source_title": "Garnet and Swiss Topaz bracelet",
+      "source_site": "aurumbrothers.com",
+      "status": "tagged",
+      "piece_type": "bracelet",
+      "shot_type": "on_prop",
+      "form": "strand",
+      "scale": "medium",
+      "symmetry": "asymmetric",
+      "density": "dense",
+      "construction": [
+        "strung_on_wire"
+      ],
+      "components": [
+        "round_bead",
+        "faceted_round",
+        "spacer_bead",
+        "clasp"
+      ],
+      "materials": [
+        {
+          "name": "garnet",
+          "confidence": "likely",
+          "alternatives": [
+            "glass"
+          ]
+        },
+        {
+          "name": "blue_topaz",
+          "confidence": "likely",
+          "alternatives": [
+            "aquamarine"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "silver"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "sterling_silver"
+      ],
+      "palette": [
+        "wine_red",
+        "pale_blue"
+      ],
+      "finish": [
+        "polished",
+        "faceted",
+        "oxidised"
+      ],
+      "motifs": [],
+      "style_tags": [
+        "classic_elegant",
+        "modern_artisan"
+      ],
+      "strung_style_affinity": [
+        "crystal_sparkle"
+      ],
+      "technique_hints": [
+        "Stringing",
+        "Crimping"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Titled \"Garnet and Swiss Topaz bracelet\" by its maker. Two stones and patterned silver beads in an irregular order: a rare cool-metal strand on this board.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-167",
+      "image_number": 167,
+      "pin_id": "e1_AfqPShzorod_zB4glZ2L6RonKc0MrhLdL4iR0rxKY_DbP0lhPTJg",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzorod_zB4glZ2L6RonKc0MrhLdL4iR0rxKY_DbP0lhPTJg/",
+      "image_url": "https://i.pinimg.com/736x/e4/9c/70/e49c708660950151ec9aa9b3ccf81778.jpg",
+      "source_title": "Султанит, сапфир, циркон",
+      "source_site": "t.me",
+      "status": "tagged",
+      "piece_type": "necklace",
+      "shot_type": "multi_piece",
+      "form": "strand",
+      "scale": "delicate",
+      "symmetry": "mirrored",
+      "density": "dense",
+      "construction": [
+        "strung_on_wire",
+        "station_spacing",
+        "layering_set",
+        "chain_extender"
+      ],
+      "components": [
+        "oval_bead",
+        "cube_bead",
+        "faceted_rondelle",
+        "faceted_round",
+        "spacer_bead",
+        "clasp",
+        "extender_chain"
+      ],
+      "materials": [
+        {
+          "name": "unidentified_stone",
+          "confidence": "likely",
+          "alternatives": [
+            "sultanite",
+            "pink_amethyst",
+            "glass"
+          ]
+        },
+        {
+          "name": "mixed_sapphire",
+          "confidence": "likely",
+          "alternatives": [
+            "iolite",
+            "glass"
+          ]
+        },
+        {
+          "name": "unidentified_clear",
+          "confidence": "likely",
+          "alternatives": [
+            "zircon",
+            "crystal"
+          ]
+        },
+        {
+          "name": "garnet",
+          "confidence": "uncertain",
+          "alternatives": [
+            "glass"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "gold_filled",
+        "gold_plated"
+      ],
+      "palette": [
+        "plum",
+        "navy",
+        "grey",
+        "wine_red"
+      ],
+      "finish": [
+        "faceted",
+        "translucent",
+        "polished"
+      ],
+      "motifs": [],
+      "style_tags": [
+        "classic_elegant",
+        "stacking"
+      ],
+      "strung_style_affinity": [
+        "delicate_gold",
+        "crystal_sparkle"
+      ],
+      "technique_hints": [
+        "Stringing",
+        "Crimping"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Two necklaces and three bracelets from one palette. Titled \"Sultanite, sapphire, zircon\" on a costume-jewellery channel, so likely imitation stones. Each oval sits between two dark cubes and ridged spacers: a repeatable focal unit.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-168",
+      "image_number": 168,
+      "pin_id": "e1_AfqPShy07TgLwNgO5D4OI70tyCQt2Cz8bgBzytKQZE0rTkfWEGJ2",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShy07TgLwNgO5D4OI70tyCQt2Cz8bgBzytKQZE0rTkfWEGJ2/",
+      "image_url": "https://i.pinimg.com/736x/2a/0d/8b/2a0d8bf56a58c0162a9e477648cc715e.jpg",
+      "source_title": "Колье из аквамарина и окаменелого дерева",
+      "source_site": "t.me",
+      "status": "tagged",
+      "piece_type": "choker",
+      "shot_type": "flat_lay",
+      "form": "strand",
+      "scale": "medium",
+      "symmetry": "asymmetric",
+      "density": "dense",
+      "construction": [
+        "strung_on_wire",
+        "station_spacing",
+        "bead_cap_stack",
+        "chain_extender"
+      ],
+      "components": [
+        "faceted_rondelle",
+        "spacer_bead",
+        "round_bead",
+        "bead_cap",
+        "rhinestone_rondelle",
+        "clasp",
+        "extender_chain"
+      ],
+      "materials": [
+        {
+          "name": "aquamarine",
+          "confidence": "likely",
+          "alternatives": [
+            "amazonite"
+          ]
+        },
+        {
+          "name": "petrified_wood",
+          "confidence": "likely",
+          "alternatives": [
+            "picture_jasper"
+          ]
+        },
+        {
+          "name": "pave_set_stone",
+          "confidence": "uncertain",
+          "alternatives": [
+            "rhinestone"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "brass",
+        "gold_plated"
+      ],
+      "palette": [
+        "aqua",
+        "pale_blue",
+        "brown"
+      ],
+      "finish": [
+        "faceted",
+        "polished",
+        "metallic"
+      ],
+      "motifs": [],
+      "style_tags": [
+        "natural_organic",
+        "classic_elegant",
+        "modern_artisan"
+      ],
+      "strung_style_affinity": [
+        "delicate_gold"
+      ],
+      "technique_hints": [
+        "Stringing",
+        "Crimping"
+      ],
+      "dimensions": {
+        "measure": "length",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Titled \"Aquamarine and petrified wood necklace\". A metal disc after every small bead gives a ribbed line; the focal sits off to one side between flared cones.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-169",
+      "image_number": 169,
+      "pin_id": "e1_AfqPShwMbROrsvQ6kyhSCynxX1IlpvFB7MuWPb_rFv2KJTiZN4lu",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShwMbROrsvQ6kyhSCynxX1IlpvFB7MuWPb_rFv2KJTiZN4lu/",
+      "image_url": "https://i.pinimg.com/736x/b0/65/68/b06568ce8b73b2cb5b594cdb1fbae412.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "on_prop",
+      "form": "chandelier",
+      "scale": "statement",
+      "symmetry": "mirrored",
+      "density": "dense",
+      "construction": [
+        "wire_wrapped_frame",
+        "chain_fringe",
+        "briolette_wrap",
+        "double_chain"
+      ],
+      "components": [
+        "ear_wire",
+        "hoop_frame",
+        "chain",
+        "briolette",
+        "faceted_rondelle",
+        "teardrop_bead"
+      ],
+      "materials": [
+        {
+          "name": "garnet",
+          "confidence": "uncertain",
+          "alternatives": [
+            "rhodolite_garnet",
+            "glass"
+          ]
+        },
+        {
+          "name": "black_spinel",
+          "confidence": "uncertain",
+          "alternatives": [
+            "black_onyx",
+            "jet_glass"
+          ]
+        },
+        {
+          "name": "grey_moonstone",
+          "confidence": "uncertain",
+          "alternatives": [
+            "smoky_quartz",
+            "labradorite"
+          ]
+        },
+        {
+          "name": "rutilated_quartz",
+          "confidence": "likely",
+          "alternatives": [
+            "tourmalinated_quartz"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "gold_filled",
+        "gold_plated"
+      ],
+      "palette": [
+        "wine_red",
+        "black",
+        "smoke"
+      ],
+      "finish": [
+        "faceted",
+        "translucent",
+        "polished"
+      ],
+      "motifs": [
+        "hoop",
+        "fringe",
+        "teardrop",
+        "swag"
+      ],
+      "style_tags": [
+        "bohemian",
+        "maximalist",
+        "gothic"
+      ],
+      "strung_style_affinity": [
+        "bohemian",
+        "crystal_sparkle"
+      ],
+      "technique_hints": [
+        "Frame Forming",
+        "Wire Wrapping",
+        "Briolette Wrap",
+        "Linked Chain"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Fringe lengths step down to a centre point. A beaded swag under the hoop hides where the chains attach.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-170",
+      "image_number": 170,
+      "pin_id": "e1_AfqPShz4DNeLv1ejQG2Tf-brUVaGUkGMH090nwmO8kI8VpwX6N3I",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShz4DNeLv1ejQG2Tf-brUVaGUkGMH090nwmO8kI8VpwX6N3I/",
+      "image_url": "https://i.pinimg.com/736x/92/01/0c/92010cd487d86bd064e42d042003813e.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "on_prop",
+      "form": "linear_drop",
+      "scale": "medium",
+      "symmetry": "mirrored",
+      "density": "sparse",
+      "construction": [
+        "bead_cap_stack",
+        "wire_wrapped_link",
+        "headpin_dangle"
+      ],
+      "components": [
+        "tube_bead",
+        "bead_cap",
+        "pearl",
+        "round_bead",
+        "spacer_bead"
+      ],
+      "materials": [
+        {
+          "name": "green_jade",
+          "confidence": "uncertain",
+          "alternatives": [
+            "grey_moonstone",
+            "glass"
+          ]
+        },
+        {
+          "name": "glass",
+          "confidence": "uncertain",
+          "alternatives": [
+            "clear_quartz"
+          ]
+        },
+        {
+          "name": "freshwater_pearl",
+          "confidence": "likely",
+          "alternatives": [
+            "glass_pearl"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold",
+        "rose_gold"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "gold_plated",
+        "brass"
+      ],
+      "palette": [
+        "sage",
+        "cream",
+        "clear"
+      ],
+      "finish": [
+        "polished",
+        "translucent",
+        "pearlescent"
+      ],
+      "motifs": [
+        "flower"
+      ],
+      "style_tags": [
+        "japanese_minimal",
+        "minimal_dainty",
+        "classic_elegant"
+      ],
+      "strung_style_affinity": [
+        "delicate_gold"
+      ],
+      "technique_hints": [
+        "Wrapped Loop",
+        "Simple Loop"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Clear tube capped at both ends lengthens the drop without adding colour. Two gold tones, pink-gold cap against yellow-gold wire. Ear wires are out of frame.",
+      "tag_confidence": "medium"
+    },
+    {
+      "ref_id": "pin-171",
+      "image_number": 171,
+      "pin_id": "e1_AfqPShzGKiT94oNnF6r9sO3ljIXBHKsrK072Eyn4Y-wApwS29R5w",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzGKiT94oNnF6r9sO3ljIXBHKsrK072Eyn4Y-wApwS29R5w/",
+      "image_url": "https://i.pinimg.com/736x/7e/05/0d/7e050d111d4b6745d3dc9cf7d2ba3d6c.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "pair",
+      "form": "chandelier",
+      "scale": "statement",
+      "symmetry": "mirrored",
+      "density": "moderate",
+      "construction": [
+        "frame_formed",
+        "wire_wrapped_frame",
+        "briolette_wrap",
+        "chain_drop"
+      ],
+      "components": [
+        "ear_wire",
+        "chain",
+        "wire_frame",
+        "briolette"
+      ],
+      "materials": [
+        {
+          "name": "chalcedony",
+          "confidence": "uncertain",
+          "alternatives": [
+            "aquamarine",
+            "glass"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "gold_filled"
+      ],
+      "metal_confidence": "uncertain",
+      "metal_alternatives": [
+        "brass",
+        "bronze"
+      ],
+      "palette": [
+        "aqua"
+      ],
+      "finish": [
+        "hammered",
+        "faceted",
+        "translucent"
+      ],
+      "motifs": [
+        "swag",
+        "teardrop",
+        "fringe"
+      ],
+      "style_tags": [
+        "coastal",
+        "bohemian",
+        "modern_artisan"
+      ],
+      "strung_style_affinity": [
+        "bohemian",
+        "delicate_gold"
+      ],
+      "technique_hints": [
+        "Frame Forming",
+        "Briolette Wrap",
+        "Wire Wrapping",
+        "Linked Chain"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "One stone, one colour, repeated: a bent-wire arc hung from two chains, with a single matching drop in the open space above it.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-172",
+      "image_number": 172,
+      "pin_id": "e1_AfqPShzjAkdJZdP8ySjLhy6VUP4pC5lym-4HRN6nl4QEesFk52ox",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShzjAkdJZdP8ySjLhy6VUP4pC5lym-4HRN6nl4QEesFk52ox/",
+      "image_url": "https://i.pinimg.com/736x/1a/36/5c/1a365c32d3baee1e91d3a13adb90ee3b.jpg",
+      "source_title": null,
+      "source_site": null,
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "on_display",
+      "form": "linear_drop",
+      "scale": "medium",
+      "symmetry": "mirrored",
+      "density": "sparse",
+      "construction": [
+        "bead_cap_stack",
+        "headpin_dangle",
+        "simple_loop_link"
+      ],
+      "components": [
+        "lever_back",
+        "filigree_link",
+        "bead_cap",
+        "rhinestone_rondelle",
+        "faceted_rondelle",
+        "round_bead"
+      ],
+      "materials": [
+        {
+          "name": "czech_glass_picasso",
+          "confidence": "likely",
+          "alternatives": [
+            "czech_glass"
+          ]
+        },
+        {
+          "name": "rhinestone",
+          "confidence": "likely",
+          "alternatives": [
+            "crystal"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "antiqued_brass"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "bronze"
+      ],
+      "palette": [
+        "turquoise",
+        "brown"
+      ],
+      "finish": [
+        "antiqued",
+        "picasso",
+        "faceted"
+      ],
+      "motifs": [
+        "medallion"
+      ],
+      "style_tags": [
+        "vintage_romantic",
+        "art_nouveau"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass"
+      ],
+      "technique_hints": [
+        "Simple Loop",
+        "Wrapped Loop"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Slim metal bar puts all the colour at the very bottom, like a lantern on a pole. Caps and rhinestones mirror above and below the focal. Watermarked The Vintage Angel.",
+      "tag_confidence": "high"
+    },
+    {
+      "ref_id": "pin-173",
+      "image_number": 173,
+      "pin_id": "e1_AfqPShxdrcsZOepQviEgrId443QIVGBQfeVzi_XMpMJeubhWTRNI",
+      "pin_url": "https://www.pinterest.com/pin/e1_AfqPShxdrcsZOepQviEgrId443QIVGBQfeVzi_XMpMJeubhWTRNI/",
+      "image_url": "https://i.pinimg.com/736x/df/cc/93/dfcc93d26bc4a28a6bcd3ad08bebc854.jpg",
+      "source_title": "21+ New Ideas For Diy Jewelry Earrings Beads Design",
+      "source_site": "diyninablog.myblogika.ru",
+      "status": "tagged",
+      "piece_type": "earring",
+      "shot_type": "on_display",
+      "form": "linear_drop",
+      "scale": "medium",
+      "symmetry": "mirrored",
+      "density": "moderate",
+      "construction": [
+        "chandelier_finding",
+        "chain_section",
+        "bead_cap_stack",
+        "headpin_dangle"
+      ],
+      "components": [
+        "lever_back",
+        "filigree_link",
+        "chain",
+        "round_bead",
+        "bead_cap",
+        "faceted_round"
+      ],
+      "materials": [
+        {
+          "name": "lapis_lazuli",
+          "confidence": "uncertain",
+          "alternatives": [
+            "sodalite",
+            "dyed_jasper"
+          ]
+        },
+        {
+          "name": "crystal",
+          "confidence": "uncertain",
+          "alternatives": [
+            "czech_glass"
+          ]
+        }
+      ],
+      "metal_tone": [
+        "antiqued_copper"
+      ],
+      "metal_confidence": "likely",
+      "metal_alternatives": [
+        "bronze"
+      ],
+      "palette": [
+        "cobalt",
+        "navy",
+        "emerald_green"
+      ],
+      "finish": [
+        "antiqued",
+        "polished",
+        "faceted"
+      ],
+      "motifs": [
+        "filigree"
+      ],
+      "style_tags": [
+        "vintage_romantic",
+        "art_nouveau"
+      ],
+      "strung_style_affinity": [
+        "vintage_brass"
+      ],
+      "technique_hints": [
+        "Simple Loop",
+        "Wrapped Loop",
+        "Jump Ring"
+      ],
+      "dimensions": {
+        "measure": "drop",
+        "range_mm": null,
+        "estimated": false,
+        "basis": null
+      },
+      "notes": "Filigree plate and a chain V make an open diamond, a chandelier shape with only one drop.",
+      "tag_confidence": "high"
     }
   ]
 }

@@ -1,9 +1,9 @@
 // Typed access to the design reference pool in `src/data/referencePool.json`.
 //
-// The pool is a tagged record of 157 real pieces from a Pinterest inspiration
+// The pool is a tagged record of 173 pins from a Pinterest inspiration
 // board. It exists to WIDEN the range Strung can draw on, not to narrow it:
 // nothing here is a style constraint, and it must not be fed to a design prompt
-// as one. The four shipped styles live in `designVocab.ts` and stay the only
+// as one. The eight shipped styles live in `designVocab.ts` and stay the only
 // firm aesthetic constraint. Use this pool to sample variety, to look up what a
 // construction or motif actually looks like in the wild, or to check that a
 // generated design is not collapsing onto one formula.
@@ -78,7 +78,7 @@ export type TaggedReference = ReferenceBase & {
   finish: string[]
   motifs: string[]
   style_tags: string[]
-  /** Nearest of the four shipped styles. A lookup convenience, not a claim of belonging. */
+  /** Nearest of four of the eight shipped styles (the pool predates the rest). A lookup convenience, not a claim of belonging. */
   strung_style_affinity: string[]
   /** Techniques from ALLOWED_TECHNIQUES this piece looks like it used. */
   technique_hints: string[]
@@ -93,7 +93,7 @@ export type ReferencePool = {
   schema_version: number
   name: string
   purpose: string
-  source: { kind: string; board: string; board_url: string; captured: string; pins_captured: number }
+  source: { kind: string; board: string; board_url: string; captured: string; pins_captured: number; updates: { captured: string; refs: string; note: string }[] }
   tagged_from: string
   counts: { total: number; tagged: number; excluded_tutorial: number; duplicate: number }
   caveats: string[]
@@ -106,7 +106,7 @@ export const referencePool = raw as unknown as ReferencePool
 /** Every reference, including the excluded and duplicate stubs. */
 export const ALL_REFERENCES = referencePool.references
 
-/** The 149 that actually carry tags — the list almost every caller wants. */
+/** The ones that actually carry tags — the list almost every caller wants. */
 export const TAGGED_REFERENCES = ALL_REFERENCES.filter(
   (r): r is TaggedReference => r.status === 'tagged',
 )

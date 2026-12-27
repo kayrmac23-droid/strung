@@ -27,8 +27,8 @@ const LIST_FIELDS = [
 const SCALAR_FIELDS = ['piece_type', 'shot_type', 'form', 'scale', 'symmetry', 'density'] as const
 
 describe('reference pool integrity', () => {
-  it('covers all 157 board images exactly once, in order', () => {
-    expect(ALL_REFERENCES).toHaveLength(157)
+  it('covers all 173 captured images exactly once, in order', () => {
+    expect(ALL_REFERENCES).toHaveLength(173)
     ALL_REFERENCES.forEach((ref, i) => {
       expect(ref.image_number).toBe(i + 1)
       expect(ref.ref_id).toBe(`pin-${String(i + 1).padStart(3, '0')}`)
@@ -64,10 +64,19 @@ describe('reference pool integrity', () => {
 
   it('carries a pin id, pin url and image url on every record', () => {
     for (const ref of ALL_REFERENCES) {
-      expect(ref.pin_id).toMatch(/^\d+$/)
+      // Pinterest stopped publishing numeric ids; pins captured since carry its opaque ones.
+      expect(ref.pin_id).toMatch(/^(\d+|e1_[\w-]+)$/)
+      expect(ref.pin_url).toContain(ref.pin_id)
       expect(ref.pin_url).toMatch(/^https:\/\/www\.pinterest\.com\/pin\//)
       expect(ref.image_url).toMatch(/^https:\/\/i\.pinimg\.com\//)
     }
+  })
+})
+
+describe('captured images', () => {
+  it('repeats no image except the marked duplicates', () => {
+    const urls = ALL_REFERENCES.filter((r) => r.status !== 'duplicate').map((r) => r.image_url)
+    expect(new Set(urls).size).toBe(urls.length)
   })
 })
 

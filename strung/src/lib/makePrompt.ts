@@ -26,6 +26,7 @@ import {
   styleConstraint,
   type Style,
 } from '@/lib/designVocab'
+import { metalConstraint, type Metal } from '@/lib/metalChoice'
 import { isStructuralFindingType } from '@/lib/assembly'
 import { CACHE_EPHEMERAL } from '@/lib/apiRequest'
 
@@ -148,6 +149,8 @@ export function stashSummaryText(beads: PromptBead[], findings: PromptFinding[])
 export type MakeRequest = {
   pieceType: string
   style: Style | ''
+  /** Absent or '' leaves the metal open. */
+  metal?: Metal | ''
   mood: string
   timeAvailable?: TimeAvailable
   recentTitles: string[]
@@ -161,7 +164,7 @@ export function makeRequestText(r: MakeRequest): string {
   let text = `THEIR REQUEST:
 - Piece type: ${r.pieceType || 'any — choose the best fit for the stash'}
 - Time available: ${selectedTime}
-${r.style ? `\n${styleConstraint(r.style)}\n` : ''}
+${r.style ? `\n${styleConstraint(r.style)}\n` : ''}${r.metal ? `\n${metalConstraint(r.metal)}\n` : ''}
 - Mood/vibe (secondary nuance only${r.style ? ', subordinate to the style above' : ''}): ${r.mood || 'open'}`
 
   if (r.recentTitles.length > 0) {

@@ -11,7 +11,8 @@ import StrandLoader from '@/components/StrandLoader'
 import type { BeadItem, FindingItem } from '@/lib/supabase'
 import { getAuthHeaders, getSession } from '@/lib/authClient'
 import { VALID_STYLES, STYLE_LABELS, STYLE_DESCRIPTIONS, type Style } from '@/lib/designVocab'
-import { EMPTY_BRIEF, splitBrief, withBrief, type MakeBrief } from '@/lib/makeBrief'
+import { VALID_METALS, METAL_LABELS, findingsInMetal, metalName, type Metal } from '@/lib/metalChoice'
+import { EMPTY_BRIEF, briefForAdjustment, splitBrief, withBrief, type MakeBrief } from '@/lib/makeBrief'
 import type { Assembly } from '@/lib/assembly'
 import { guardDesign } from '@/lib/builds'
 import { createDraftSaver } from '@/lib/draftSaver'
@@ -92,6 +93,7 @@ export default function MakePage() {
 
   const [pieceType, setPieceType] = useState('Any')
   const [style, setStyle] = useState<Style | ''>('')
+  const [metal, setMetal] = useState<Metal | ''>('')
   const [mood, setMood] = useState('')
   const [timeAvailable, setTimeAvailable] = useState('1hour')
 
@@ -170,6 +172,7 @@ export default function MakePage() {
           // Put the sentence back too, so "Change the brief" starts from it.
           if (pieceTypes.some(p => p.value === brief.pieceType)) setPieceType(brief.pieceType)
           setStyle(brief.style)
+          setMetal(brief.metal)
           if (moods.some(m => m.value === brief.mood)) setMood(brief.mood)
           if (brief.timeAvailable) setTimeAvailable(brief.timeAvailable)
         }
@@ -222,7 +225,7 @@ export default function MakePage() {
     // one and replace the new design with an adjusted copy of the old one.
     if (loading || refining) return
     setLoading(true); setError('')
-    const brief = { pieceType: pieceType === 'Any' ? '' : pieceType, style, mood, timeAvailable }
+    const brief = { pieceType: pieceType === 'Any' ? '' : pieceType, style, metal, mood, timeAvailable }
     try {
       const res = await fetch('/api/make', {
         method: 'POST',
@@ -256,17 +259,19 @@ export default function MakePage() {
     setRefining(true); setError('')
     try {
       const previousDesign = storable(design)
+      const brief = briefForAdjustment(designBrief.current, adjustment)
       const res = await fetch('/api/make', {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          ...designBrief.current,
+          ...brief,
           previousDesign,
           adjustment: adjustment.trim(),
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || data.error) throw new Error(data.error || 'Adjustment failed — please try again.')
+      designBrief.current = brief
       setDesign(data)
       setAdjustment('')
       keep(data)
@@ -407,6 +412,19 @@ export default function MakePage() {
                   ))}
                 </div>
                 {style && <p className="aside-line">{STYLE_DESCRIPTIONS[style]}</p>}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span className="eyebrow eyebrow--sm" style={{ letterSpacing: '.16em' }}>Metal · optional</span>
+                <div className="chip-row" role="group" aria-label="Metal">
+                  <button type="button" className="chip" aria-pressed={metal === ''} onClick={() => setMetal('')}>Any</button>
+                  {VALID_METALS.map(m => (
+                    <button key={m} type="button" className="chip" aria-pressed={metal === m} onClick={() => setMetal(m)}>{METAL_LABELS[m]}</button>
+                  ))}
+                </div>
+                {metal && stashKnown && findingsInMetal(findings, metal) === 0 && (
+                  <p className="aside-line">No {metalName(metal)} findings in your stash yet, so the design will list any basics you’d need.</p>
+                )}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
