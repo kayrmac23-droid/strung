@@ -36,7 +36,7 @@ export function metalConstraint(metal: Metal | ''): string {
   return `METAL (firm — the maker chose it): ${name}. It overrides any metal the style names, and any allowance for mixing metals; keep the rest of the style.
 - Every metal part that shows — ear wires, hoops, connectors, chain, clasps, jump rings, head pins, bead caps, metal spacers — must be ${name}. Hidden beading wire can be anything.
 - Use stash findings in ${name} first. Never use a stash finding in a different metal instead.
-- If the stash lacks a basic finding in ${name}, assume it and name the metal in the component (e.g. "${name} jump rings"). Never invent a chandelier, connector, chain or other non-basic piece in ${name}: design without it.
+- If the piece cannot be made without a basic finding the stash lacks in ${name}, assume it and name the metal in the component (e.g. "${name} jump rings"). Never invent a chandelier, connector, chain or other non-basic piece in ${name}: design without it.
 - Say plainly in materialsCheck.notes what the stash lacks in ${name}.`
 }
 

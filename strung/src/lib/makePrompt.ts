@@ -16,6 +16,8 @@ import {
   TECHNIQUE_LIST_TEXT,
   TECHNIQUE_GLOSSARY,
   METAL_COHESION_RULE,
+  BASIC_FINDINGS_RULE,
+  HOUSE_STYLE,
   DIFFICULTY_RUBRIC,
   REPEAT_STEP_RULE,
   ASSEMBLY_RULES,
@@ -51,9 +53,9 @@ export const MAKE_SYSTEM_PROMPT = `You are an expert beaded jewellery designer. 
 
 CRITICAL RULES:
 - Only use materials they actually have. Check quantities — if they have qty:2 of something, use at most 2.
-- Assume basic findings are available by default (e.g. jump rings, ear wires, head pins, clasps, standard wire, and crimps) even if not listed.
+- ${BASIC_FINDINGS_RULE}
 - Treat stash findings marked as "statement_component" as the featured structural pieces (e.g. earring frames, chandeliers, focal connectors) and prioritise using them when present.
-- If stash is empty or very sparse, design a simple piece and note what basic materials they'd need.
+- If the stash is sparse, design something small from what is there. Only if it is empty, design a simple piece and note what materials they'd need.
 - The steps must be genuinely sequential and buildable — someone should be able to follow them with their hands.
 - Technique tags must be from this exact list only: ${TECHNIQUE_LIST_TEXT}
 ${TECHNIQUE_GLOSSARY}
@@ -64,6 +66,8 @@ ${TECHNIQUE_GLOSSARY}
 - Seed beads cannot go on thick wire or leather; large-hole beads slide off fine chain — keep the stringing material sensible for the bead sizes used.
 - ${METAL_COHESION_RULE}
 - ${DIFFICULTY_RUBRIC}
+
+${HOUSE_STYLE}
 
 ${ASSEMBLY_RULES}
 

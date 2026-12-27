@@ -132,13 +132,17 @@ Caching is a byte-exact prefix match, so prompts are ordered by how often each p
 
 ## Shared Design Vocabulary
 
-`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
+`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, `HOUSE_STYLE`, `BASIC_FINDINGS_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
 
 The Make page imports `VALID_STYLES` / `STYLE_LABELS` / `STYLE_DESCRIPTIONS` from the same module for its style selector, so the UI cannot offer a style the API would reject.
 
+## House Style
+
+`HOUSE_STYLE` in `designVocab.ts` is Strung's own look (forms, palette families, silver preferred when the stash has it) and is in the cached system prompt of both `/api/make` and `/api/codesign`, for every maker. Order of precedence: the stash, then what the maker asks for (piece type, style, metal, mood, adjustment), then the house style. It must never add a bead, finding or metal the stash lacks; a form that needs a missing finding gives way to another form. `BASIC_FINDINGS_RULE` applies the same idea to jump rings, ear wires and the like: assumed only when no form of the requested piece works without them. That is a prompt rule only; `checkComponents()` still accepts an assumed basic and the page marks it as not in the stash.
+
 ## Metal Choice
 
-Make's optional metal (`silver`, `oxidised_silver`, `antique_brass`, `copper`, `gold`; default `''`, any) lives in `src/lib/metalChoice.ts`. It wins over a metal the style names. `metalConstraint()` goes in the per-request text, never the cached system prompt, and `metalViolations()` checks the reply: a stash finding in another metal feeds the one repair retry and is named in `materialsCheck.notes` if it is still there. A stash metal of `other`, and hidden beading wire, always pass; `oxidised` is read from the finding's name. Only findings are checked in code, not metal beads. The choice is saved in the design's `brief`; an adjustment that names a metal lifts it (`briefForAdjustment()`). **Keep the default at Any**: one maker's preference is not everyone's.
+Make's optional metal (`silver`, `oxidised_silver`, `antique_brass`, `copper`, `gold`; default `''`, any) lives in `src/lib/metalChoice.ts`. It wins over a metal the style names. `metalConstraint()` goes in the per-request text, never the cached system prompt, and `metalViolations()` checks the reply: a stash finding in another metal feeds the one repair retry and is named in `materialsCheck.notes` if it is still there. A stash metal of `other`, and hidden beading wire, always pass; `oxidised` is read from the finding's name. Only findings are checked in code, not metal beads. The choice is saved in the design's `brief`; an adjustment that names a metal lifts it (`briefForAdjustment()`). **Keep the default at Any.** Any sets no constraint, but the house style leans to silver when the stash has it; a chosen metal overrides that.
 
 ## Design Reference Pool
 

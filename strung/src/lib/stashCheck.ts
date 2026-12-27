@@ -145,8 +145,8 @@ export function describeLine(l: StashLine): string {
 
 // ── Basic findings the maker is assumed to own ──────────────────────────────
 //
-// The prompt tells the model it may assume jump rings, ear wires, head pins,
-// clasps, crimps and plain wire without listing them in the stash, so the
+// The prompt lets the model assume jump rings, ear wires, head pins, clasps,
+// crimps and plain wire when a piece can't be made without them, so the
 // stash check must not flag those. It used to test whether the component name
 // merely CONTAINED one of these words — and the list included bare "wire" — so
 // "wire-wrapped amethyst pendant", "crimp-end leather cord" or any invented
