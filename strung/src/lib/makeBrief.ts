@@ -1,9 +1,10 @@
 import { VALID_STYLES, type Style } from '@/lib/designVocab'
+import { isValidMetal, namesAMetal, type Metal } from '@/lib/metalChoice'
 
 /** What the maker asked Make for. Adjustments resend it so they keep its constraints. */
-export interface MakeBrief { pieceType: string; style: Style | ''; mood: string; timeAvailable: string }
+export interface MakeBrief { pieceType: string; style: Style | ''; metal: Metal | ''; mood: string; timeAvailable: string }
 
-export const EMPTY_BRIEF: MakeBrief = { pieceType: '', style: '', mood: '', timeAvailable: '' }
+export const EMPTY_BRIEF: MakeBrief = { pieceType: '', style: '', metal: '', mood: '', timeAvailable: '' }
 
 const TIMES = ['15min', '1hour', 'afternoon']
 
@@ -27,5 +28,14 @@ export function splitBrief<T extends Record<string, unknown>>(saved: T): { desig
   const text = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : '')
   const style = typeof b.style === 'string' && (VALID_STYLES as readonly string[]).includes(b.style) ? b.style as Style : ''
   const timeAvailable = typeof b.timeAvailable === 'string' && TIMES.includes(b.timeAvailable) ? b.timeAvailable : ''
-  return { design, brief: { pieceType: text(b.pieceType, 50), style, mood: text(b.mood, 200), timeAvailable } }
+  const metal = typeof b.metal === 'string' && isValidMetal(b.metal) ? b.metal : ''
+  return { design, brief: { pieceType: text(b.pieceType, 50), style, metal, mood: text(b.mood, 200), timeAvailable } }
+}
+
+/**
+ * The brief to send with an adjustment. One that is about the metal ("make it
+ * in brass") lifts the metal chosen earlier, which would otherwise forbid it.
+ */
+export function briefForAdjustment(brief: MakeBrief, adjustment: string): MakeBrief {
+  return namesAMetal(adjustment) ? { ...brief, metal: '' } : brief
 }

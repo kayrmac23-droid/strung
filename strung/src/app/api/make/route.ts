@@ -5,6 +5,7 @@ import { parseJsonLoose } from '@/lib/colour'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { MODEL, getToken, firstTextBlock, truncStr, withEffort, logUsage } from '@/lib/apiRequest'
 import { ALLOWED_TECHNIQUES, isValidStyle, type Style } from '@/lib/designVocab'
+import { isValidMetal, metalViolations, type Metal } from '@/lib/metalChoice'
 import { validateAssembly } from '@/lib/assembly'
 import { checkComponents, stashViolations } from '@/lib/stashCheck'
 import { validateSequence } from '@/lib/sequence'
@@ -54,7 +55,7 @@ const VALID_TIME: TimeAvailable[] = ['15min', '1hour', 'afternoon']
 
 // Validate a parsed design against the real stash. Returns a list of
 // human-readable violation strings (empty === valid).
-function validateDesign(design: unknown, beads: StashBead[], findings: StashFinding[]): string[] {
+function validateDesign(design: unknown, beads: StashBead[], findings: StashFinding[], metal: Metal | ''): string[] {
   const violations: string[] = []
   const d = (design && typeof design === 'object' ? design : {}) as {
     components?: unknown
@@ -65,6 +66,7 @@ function validateDesign(design: unknown, beads: StashBead[], findings: StashFind
   // check the Make and Co-design pages show). Chain and wire count by length.
   const components = Array.isArray(d.components) ? d.components : []
   violations.push(...stashViolations(checkComponents(components, beads, findings)))
+  violations.push(...metalViolations(components, findings, metal))
 
   const steps = Array.isArray(d.steps) ? d.steps : []
   for (const raw of steps) {
@@ -125,6 +127,7 @@ export async function POST(req: NextRequest) {
   let body: {
     pieceType?: string
     style?: string
+    metal?: unknown
     mood?: string
     timeAvailable?: TimeAvailable
     previousDesign?: unknown
@@ -137,7 +140,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
-  const { pieceType, style, mood, timeAvailable, previousDesign, adjustment, recentTitles } = body
+  const { pieceType, style, metal, mood, timeAvailable, previousDesign, adjustment, recentTitles } = body
 
   const recentTitlesClean =
     Array.isArray(recentTitles) &&
@@ -170,6 +173,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid style' }, { status: 400 })
   }
   const styleNorm: Style | '' = styleRaw && isValidStyle(styleRaw) ? styleRaw : ''
+  if (metal !== undefined && metal !== '' && (typeof metal !== 'string' || !isValidMetal(metal))) {
+    return NextResponse.json({ error: 'Invalid metal' }, { status: 400 })
+  }
+  const metalNorm: Metal | '' = typeof metal === 'string' && isValidMetal(metal) ? metal : ''
   // Type before length. `mood` is typed as `string | undefined` but arrives
   // unvalidated from the request body, so an array got here with a `.length`
   // that passed the check and was then interpolated straight into the prompt.
@@ -208,6 +215,7 @@ export async function POST(req: NextRequest) {
   const requestText = makeRequestText({
     pieceType: pieceTypeNorm,
     style: styleNorm,
+    metal: metalNorm,
     mood: moodNorm,
     timeAvailable,
     recentTitles: recentTitlesClean,
@@ -238,7 +246,7 @@ export async function POST(req: NextRequest) {
     }
     const shape = designShapeViolations(design)
     if (shape.length > 0) return { design: null, violations: shape }
-    return { design, violations: validateDesign(design, beads, findings) }
+    return { design, violations: validateDesign(design, beads, findings, metalNorm) }
   }
 
   try {
