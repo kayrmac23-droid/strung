@@ -51,6 +51,31 @@ describe('metalViolations', () => {
     expect(metalViolations(uses('Hooks'), [f('Hooks', 'gold'), f('Hooks', 'silver')], 'silver')).toEqual([])
   })
 
+  it('flags a shortage in the chosen metal that another metal was hiding', () => {
+    const hooks = [{ ...f('Hooks', 'silver'), quantity: 1 }, { ...f('Hooks', 'gold'), quantity: 10 }]
+    const out = metalViolations(uses('Hooks'), hooks, 'silver')
+    expect(out).toHaveLength(1)
+    expect(out[0]).toContain('used 2 of "Hooks"')
+    expect(out[0]).toContain('only 1 in silver')
+    // The same item listed twice draws on the same rows.
+    expect(metalViolations([{ item: 'Hooks', quantity: 6 }, { item: 'hooks', quantity: 6 }], hooks, 'gold')).toHaveLength(1)
+    expect(metalViolations([{ item: 'Hooks', quantity: 5 }, { item: 'hooks', quantity: 5 }], hooks, 'gold')).toEqual([])
+  })
+
+  it('measures chain in the chosen metal by length', () => {
+    const chain = [{ ...f('Cable chain', 'silver', 'chain'), quantity: 1, size: '20cm' }, { ...f('Cable chain', 'gold', 'chain'), quantity: 1, size: '1m' }]
+    const cut = (lengthCm: number) => [{ item: 'Cable chain', quantity: 1, lengthCm }]
+    const out = metalViolations(cut(45), chain, 'silver')
+    expect(out).toHaveLength(1)
+    expect(out[0]).toContain('45cm')
+    expect(out[0]).toContain('20cm')
+    expect(metalViolations(cut(18), chain, 'silver')).toEqual([])
+  })
+
+  it('leaves a plain shortage to the stash check', () => {
+    expect(metalViolations([{ item: 'Hooks', quantity: 5 }], [f('Hooks', 'silver')], 'silver')).toEqual([])
+  })
+
   it('reads which metal is oxidised from the name, and gives an unnamed one the benefit of the doubt', () => {
     expect(metalViolations(uses('Oxidised brass hoop'), [f('Oxidised brass hoop', 'oxidised')], 'oxidised_silver')).toHaveLength(1)
     expect(metalViolations(uses('Oxidised brass hoop'), [f('Oxidised brass hoop', 'oxidised')], 'antique_brass')).toEqual([])
