@@ -8,7 +8,7 @@
 // gold finding in a silver design feeds /api/make's one repair retry and is
 // named in the notes if it is still there afterwards.
 
-import { norm } from '@/lib/stashCheck'
+import { checkComponents, formatLengthCm, norm } from '@/lib/stashCheck'
 
 export const VALID_METALS = ['silver', 'oxidised_silver', 'antique_brass', 'copper', 'gold'] as const
 
@@ -40,7 +40,7 @@ export function metalConstraint(metal: Metal | ''): string {
 - Say plainly in materialsCheck.notes what the stash lacks in ${name}.`
 }
 
-type MetalFinding = { name?: string | null; metal?: string | null; type?: string | null }
+type MetalFinding = { name?: string | null; metal?: string | null; type?: string | null; quantity?: number | null; size?: string | null }
 
 const FITS: Record<Metal, readonly string[]> = {
   silver: ['silver'],
@@ -75,7 +75,11 @@ export function findingsInMetal(findings: MetalFinding[], metal: Metal): number 
   return findings.filter((f) => isInMetal(f, metal)).length
 }
 
-/** Stash findings a design uses that are in a different metal from the one chosen. */
+/**
+ * Stash findings a design uses that are in a different metal from the one
+ * chosen, or that run short once rows in other metals are left out. The stash
+ * check adds up every row with the name, so it can't see that shortage.
+ */
 export function metalViolations(components: unknown[], findings: MetalFinding[], metal: Metal | ''): string[] {
   if (!metal) return []
   const items = new Map<string, string>()
@@ -86,7 +90,16 @@ export function metalViolations(components: unknown[], findings: MetalFinding[],
   const out: string[] = []
   for (const [key, item] of items) {
     const rows = findings.filter((f) => norm(f.name) === key)
-    if (rows.length === 0 || rows.some((f) => isUnknown(f) || isHiddenWire(f) || isInMetal(f, metal))) continue
+    const usable = rows.filter((f) => isUnknown(f) || isHiddenWire(f) || isInMetal(f, metal))
+    if (usable.length === rows.length) continue
+    if (usable.length > 0) {
+      const line = checkComponents(components, [], usable).find((l) => norm(l.item) === key)
+      if (line?.status === 'short') {
+        const amount = (n: number) => (line.unit === 'cm' ? formatLengthCm(n) : String(n))
+        out.push(`You used ${amount(line.need)} of "${item}", but the stash has only ${amount(line.have ?? 0)} in ${metalName(metal)}, the metal the maker asked for`)
+      }
+      continue
+    }
     out.push(`You used "${item}", which is ${String(rows[0].metal).replace(/_/g, ' ')}, but the maker asked for ${metalName(metal)}`)
   }
   return out
