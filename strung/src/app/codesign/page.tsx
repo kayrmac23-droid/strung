@@ -15,6 +15,7 @@ import { readTextStream } from '@/lib/streamText'
 import { trimChatHistory } from '@/lib/chatMessages'
 import { STREAM_ERROR_MARKER } from '@/lib/apiRequest'
 import { createDraftSaver } from '@/lib/draftSaver'
+import { clearChat, loadChat, loadTyped, recordBuild, saveTyped, updateChat } from '@/lib/codesignChat'
 import { allInStash, checkComponents, describeLine, norm } from '@/lib/stashCheck'
 import { checkStrand, designProblems, formatRangeCm, midCm, type Sequence } from '@/lib/sequence'
 
@@ -159,11 +160,81 @@ export default function CoDesignPage() {
   const streamAbort = useRef<AbortController | null>(null)
   useEffect(() => () => streamAbort.current?.abort(), [])
 
+  // Whose chat this is, once the session is known (null when signed out).
+  const userId = useRef<string | null>(null)
+  // False until any chat left here has been put back, so a message can't be
+  // sent into an empty chat that is about to be replaced.
+  const [ready, setReady] = useState(false)
+  const [confirmingClear, setConfirmingClear] = useState(false)
+
+  // Pick up where the maker left off: Back, a refresh or a closed tab used to
+  // throw the conversation away (see lib/codesignChat.ts).
   useEffect(() => {
+    let live = true
     ;(async () => {
-      setSignedOut(!(await getSession()))
+      const user = (await getSession().catch(() => null))?.user
+      if (!live) return
+      setSignedOut(!user)
+      setReady(true)
+      if (!user) return
+      userId.current = user.id
+      let typed = loadTyped(user.id)
+      const chat = loadChat<Blueprint>(user.id)
+      if (chat) {
+        const kept = chat.messages as Message[]
+        // Left before the reply arrived: put the question back in the box, one
+        // tap from being asked again.
+        const last = kept[kept.length - 1]
+        if (last?.role === 'user') {
+          kept.pop()
+          typed = [last.display, typed].filter(Boolean).join('\n\n')
+          const image = Array.isArray(last.content) ? last.content.find(b => b.type === 'image') : undefined
+          if (image?.type === 'image' && last.imageDataUrl) {
+            setPendingImage({ base64: image.source.data, mediaType: image.source.media_type, dataUrl: last.imageDataUrl })
+          }
+        }
+        setMessages(kept)
+      }
+      setInput(now => now || typed)
+      const bp = chat?.blueprint
+      if (!bp) return
+      latest.current = bp
+      savedAs.current = { title: bp.title, pieceType: bp.pieceType }
+      setBlueprint(bp)
+      if (!chat.buildId) return
+      setSaved(true)
+      // Carry on with its journal entry only while it is still a draft. Once
+      // it's being built, a revision gets its own entry rather than changing
+      // the piece on the bench — also the safe choice if this check fails.
+      const res = await fetch(`/api/builds?id=${encodeURIComponent(chat.buildId)}`, { headers: await getAuthHeaders() })
+      const record = await res.json().catch(() => null)
+      if (!live || latest.current !== bp) return
+      if (res.ok && record?.status === 'draft') saver.adopt(chat.buildId)
+      else if (res.status === 404) setSaved(false)
     })().catch(() => {})
-  }, [])
+    return () => { live = false }
+  }, [saver])
+
+  // Back to the end of the conversation, where they left it.
+  useEffect(() => {
+    if (ready) bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [ready])
+
+  useEffect(() => {
+    if (ready && userId.current) saveTyped(userId.current, input)
+  }, [ready, input])
+
+  function startNewChat() {
+    if (userId.current) clearChat(userId.current)
+    saver.startNew()
+    latest.current = null
+    savedAs.current = null
+    imageRequest.current++
+    setMessages([]); setInput(''); setPendingImage(null); setBlueprint(null)
+    setSaved(false); setSaving(false); setSaveError('')
+    setImageUrl(''); setImageError(''); setImageLoading(false); setAttachError('')
+    setConfirmingClear(false)
+  }
 
   // Load the stash once so the schematic reflects the real palette.
   useEffect(() => {
@@ -191,7 +262,9 @@ export default function CoDesignPage() {
     // the same journal entry; a different piece gets its own rather than
     // overwriting the one before it.
     const was = savedAs.current
-    if (was && (was.title !== bp.title || was.pieceType !== bp.pieceType)) saver.startNew()
+    const another = !!was && (was.title !== bp.title || was.pieceType !== bp.pieceType)
+    if (another) saver.startNew()
+    if (userId.current) updateChat(userId.current, { blueprint: bp, ...(another && { buildId: null }) })
     savedAs.current = { title: bp.title, pieceType: bp.pieceType }
     saveToJournal(bp)
   }
@@ -250,7 +323,7 @@ export default function CoDesignPage() {
 
   async function send(override?: string) {
     const text = (override ?? input).trim()
-    if ((!text && !pendingImage) || loading) return
+    if ((!text && !pendingImage) || loading || !ready) return
     if (signedOut) {
       setMessages(m => [...m, { role: 'assistant', content: '', display: SIGN_IN_MESSAGE }])
       return
@@ -274,7 +347,9 @@ export default function CoDesignPage() {
     setMessages([...next, { role: 'assistant', content: '', display: '' }])
     setInput('')
     setPendingImage(null)
+    setConfirmingClear(false)
     setLoading(true)
+    if (userId.current) updateChat(userId.current, { messages: next })
 
     const controller = new AbortController()
     streamAbort.current = controller
@@ -315,17 +390,15 @@ export default function CoDesignPage() {
       })
 
       const { display, blueprint: bp } = parseMessage(full, beads, findings)
-      setMessages(m => {
-        const updated = [...m]
+      const answer: Message = {
+        role: 'assistant',
+        content: full,
         // An empty display renders as the typing spinner, so a reply that was
         // only a blueprint (or nothing at all) used to spin forever.
-        updated[updated.length - 1] = {
-          role: 'assistant',
-          content: full,
-          display: display || (bp ? 'Blueprint updated — see the panel.' : 'No reply came back — please try again.'),
-        }
-        return updated
-      })
+        display: display || (bp ? 'Blueprint updated — see the panel.' : 'No reply came back — please try again.'),
+      }
+      setMessages([...next, answer])
+      if (userId.current && full.trim()) updateChat(userId.current, { messages: [...next, answer] })
       if (bp) applyBlueprint(bp)
     } catch {
       if (controller.signal.aborted) return
@@ -343,6 +416,7 @@ export default function CoDesignPage() {
   async function saveToJournal(bp: Blueprint) {
     setSaveError(''); setSaved(false); setSaving(true)
     const { id, current } = await saver.save(bp)
+    if (id && userId.current) recordBuild(userId.current, bp.title, id)
     // A newer blueprint is on screen and has its own save under way.
     if (!current || latest.current !== bp) return
     setSaving(false)
@@ -379,9 +453,19 @@ export default function CoDesignPage() {
 
             {/* Chat */}
             <section className="panel" aria-label="Conversation" style={{ display: 'flex', flexDirection: 'column', minHeight: 620 }}>
-              <div className="panel-head"><span>Talking it through</span></div>
+              <div className="panel-head">
+                <span>{confirmingClear ? 'Clear this chat?' : 'Talking it through'}</span>
+                {messages.length > 0 && (confirmingClear ? (
+                  <span style={{ display: 'flex', gap: 14 }}>
+                    <button type="button" className="link-under" onClick={startNewChat} disabled={loading}>Clear</button>
+                    <button type="button" className="link-under" onClick={() => setConfirmingClear(false)}>Keep</button>
+                  </span>
+                ) : (
+                  <button type="button" className="link-under" onClick={() => setConfirmingClear(true)} disabled={loading}>New chat</button>
+                ))}
+              </div>
               <div style={{ flex: 1, padding: '24px 22px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-                {messages.length === 0 ? (
+                {!ready ? null : messages.length === 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <p className="aside-line" style={{ fontSize: 'var(--fs-lead)', color: 'var(--text2)' }}>Describe what you have in mind — or start from one of these.</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -418,7 +502,8 @@ export default function CoDesignPage() {
                         </div>
                       )
                     })}
-                    <div ref={bottomRef} />
+                    {/* The margin clears the sticky message box, and the tab bar on phones. */}
+                    <div ref={bottomRef} style={{ scrollMarginBottom: 190 }} />
                   </div>
                 )}
               </div>
@@ -451,7 +536,7 @@ export default function CoDesignPage() {
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send() } }}
                   />
-                  <button className="btn-primary" onClick={() => send()} disabled={loading || (!input.trim() && !pendingImage)} style={{ padding: '0 18px', flexShrink: 0 }}>
+                  <button className="btn-primary" onClick={() => send()} disabled={loading || !ready || (!input.trim() && !pendingImage)} style={{ padding: '0 18px', flexShrink: 0 }}>
                     {loading ? <span className="spinner" /> : 'Send'}
                   </button>
                 </div>

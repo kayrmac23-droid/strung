@@ -223,6 +223,12 @@ Build mode is device-first: `src/lib/buildProgress.ts` writes each change to loc
 
 Make and Co-design save every design to `builds` as a `draft` the moment it arrives, through `createDraftSaver()` (`src/lib/draftSaver.ts`). An adjustment updates the same row; a new design (or, in Co-design, a changed title or piece type) starts another. Make keeps the id in the URL (`/make?design=<id>`) so a refresh reopens it, and only clears the design on screen once its replacement has arrived.
 
+## Co-design Conversation
+
+The chat is kept on the device by `src/lib/codesignChat.ts` (localStorage, keyed by user id) and put back when `/codesign` opens, so Back, a refresh or a closed tab doesn't lose it. It holds the messages, the blueprint, its journal id and, under a separate key, the unsent text. A question whose reply never arrived goes back in the message box. When storage is full the oldest photos are dropped first, never the conversation. It does not sync between devices, and a rendered preview is not kept.
+
+A restored blueprint goes back to updating its journal entry only if that entry is still a `draft`; otherwise a revision starts a new one, so an old chat can't change a piece already being built. Because a reload no longer clears the chat, "New chat" is the only way to start over, and it asks first.
+
 ## Strand Sequence & Length
 
 `sequence` is an optional top-level field, required by the prompts for a necklace, bracelet or anklet: `{ lengthCm, segments: [{ repeat, elements: [{ item, quantity } | { item, lengthCm }] }] }`, the strand from one clasp end to the other. Every item must be in `components[]`, and an item's sequence total must not exceed its component quantity. `src/lib/sequence.ts` reads it (`normaliseSequence()`), estimates the finished length (`estimateStrandLength()`) and validates it for `/api/make`'s retry (`validateSequence()`).
