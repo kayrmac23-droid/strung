@@ -8,6 +8,7 @@ import { DAILY_CAPS, checkDailyAllowance, recordDailyUse, dailyCapReached } from
 import {
   TECHNIQUE_LIST_TEXT,
   TECHNIQUE_GLOSSARY,
+  BUILD_RULES,
   METAL_COHESION_RULE,
   BASIC_FINDINGS_RULE,
   HOUSE_STYLE,
@@ -50,6 +51,8 @@ When you have enough detail to create a design (usually after 3–4 exchanges), 
 Each step's "technique" must be null or from this exact list only: ${TECHNIQUE_LIST_TEXT}.
 
 ${TECHNIQUE_GLOSSARY}
+
+${BUILD_RULES}
 
 ${METAL_COHESION_RULE}
 

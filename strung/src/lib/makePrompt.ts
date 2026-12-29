@@ -15,6 +15,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import {
   TECHNIQUE_LIST_TEXT,
   TECHNIQUE_GLOSSARY,
+  BUILD_RULES,
   METAL_COHESION_RULE,
   BASIC_FINDINGS_RULE,
   HOUSE_STYLE,
@@ -67,6 +68,8 @@ ${TECHNIQUE_GLOSSARY}
 - ${METAL_COHESION_RULE}
 - ${DIFFICULTY_RUBRIC}
 
+${BUILD_RULES}
+
 ${HOUSE_STYLE}
 
 ${ASSEMBLY_RULES}
@@ -96,7 +99,7 @@ EXAMPLE OUTPUT:
     { "repeat": 1, "elements": [{ "item": "amazonite rounds", "quantity": 1 }, { "item": "rose quartz chips", "quantity": 5 }] }
   ] },
   "steps": [
-    { "id": 1, "instruction": "Cut ~22cm of beading wire and crimp one end to the lobster clasp loop.", "material": "silver lobster clasp", "technique": "Crimping", "tip": "Leave a 2cm tail to thread back through the crimp bead." },
+    { "id": 1, "instruction": "Cut ~22cm of beading wire and crimp one end to the lobster clasp loop.", "material": "silver lobster clasp", "technique": "Crimping", "tip": "Leave a 2cm tail and a small loop, the crimp 2-3mm from the clasp. Crease it, turn it 90° and fold it, then tug to test." },
     { "id": 2, "instruction": "String five rose quartz chips, then one amazonite round.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Keep tension snug so no wire shows between beads." },
     { "id": 3, "instruction": "Add five teal seed beads, then another amazonite round; repeat until all six rounds are on and the strand reaches about 13cm, five times in all.", "material": "matte teal seed beads", "technique": "Stringing", "tip": "Check length against your wrist near the 18cm mark." },
     { "id": 4, "instruction": "Finish with five rose quartz chips to mirror the start.", "material": "rose quartz chips", "technique": "Stringing", "tip": "Symmetry at both ends reads as intentional." },

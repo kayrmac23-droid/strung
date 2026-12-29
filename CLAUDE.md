@@ -132,9 +132,13 @@ Caching is a byte-exact prefix match, so prompts are ordered by how often each p
 
 ## Shared Design Vocabulary
 
-`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, `HOUSE_STYLE`, `BASIC_FINDINGS_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
+`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, `BUILD_RULES`, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, `HOUSE_STYLE`, `BASIC_FINDINGS_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
 
 The Make page imports `VALID_STYLES` / `STYLE_LABELS` / `STYLE_DESCRIPTIONS` from the same module for its style selector, so the UI cannot offer a style the API would reject.
+
+## Build Rules
+
+`BUILD_RULES` in `designVocab.ts` is how Strung builds (gauges, loop and crimp method, pin lengths, which clasp), condensed by hand from the Learn guides and in the cached system prompt of `/api/make` and `/api/codesign`. Its sizes choose between what the maker has; they never outrank the stash. When a guide's figure changes, change it here too: `buildRules.test.ts` pins the shared ones. Nothing in code checks that a design's steps follow these rules.
 
 ## House Style
 
