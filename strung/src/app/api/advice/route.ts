@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { getUserFromRequest } from '@/lib/auth'
 import { rateLimit, tooManyRequests } from '@/lib/rateLimit'
 import { MODEL, parseBody, streamTextResponse, withEffort } from '@/lib/apiRequest'
+import { guideSection } from '@/lib/guideLinks'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -18,16 +19,12 @@ export async function POST(req: NextRequest) {
 
   const body = await parseBody(req)
   if (!body) return new Response('Invalid request body', { status: 400 })
-  const { question, context } = body
+  const { question, guide, section } = body
   if (typeof question !== 'string' || !question.trim()) return new Response('No question', { status: 400 })
   if (question.length > 2000) return new Response('Question too long', { status: 400 })
-  if (context !== undefined && context !== null && typeof context !== 'string') {
-    return new Response('Invalid context', { status: 400 })
-  }
-  if (typeof context === 'string' && context.length > 2000) return new Response('Context too long', { status: 400 })
-  const safeContext = typeof context === 'string' && context.trim()
-    ? context.replace(/[\r\n]/g, ' ').slice(0, 300)
-    : null
+  // The section is looked up here, not sent by the page, so nothing the client
+  // writes reaches the system prompt. An unknown one just means no guide.
+  const open = guideSection(guide, section)
 
   const system = `You are Strung's AI jewellery advisor — an expert specifically in beaded jewellery making for hobbyists. Your expertise covers:
 - Wire wrapping (coiling, wrapping briolettes/teardrops, making loops)
@@ -40,7 +37,13 @@ export async function POST(req: NextRequest) {
 - Colour theory for gemstone combinations
 - Bead sizing and compatibility
 - Tools (round nose pliers, flat nose pliers, wire cutters, crimping pliers, bead mats)
-${safeContext ? `\nContext: ${safeContext}` : ''}
+${open ? `
+THE GUIDE the maker has open is "${open.title}", section "${open.heading}":
+<guide>
+${open.body}
+</guide>
+Take their question as being about this section when it could be. Keep your method, sizes and terms consistent with it, and build on it rather than repeating it. If the right answer differs from the guide, say so and explain why.
+` : ''}
 Be specific, practical, and honest. Warn about common beginner mistakes. Explain why, not just what.`
 
   // Effort is explicit for the same reason as on the JSON routes (see

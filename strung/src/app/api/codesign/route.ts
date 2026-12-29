@@ -21,6 +21,7 @@ import {
   STYLE_MENU,
   STYLE_OVERRIDE_RULE,
 } from '@/lib/designVocab'
+import { stashSummaryText } from '@/lib/makePrompt'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -85,6 +86,7 @@ type StashFinding = {
   type: string
   metal: string
   quantity: number
+  size?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -115,15 +117,8 @@ export async function POST(req: NextRequest) {
   const beads = (beadsRes.data || []) as StashBead[]
   const findings = (findingsRes.data || []) as StashFinding[]
   const safeBeads = beads.map(b => ({ ...b, name: truncStr(b.name, 200), colour: truncStr(b.colour, 100), size: truncStr(b.size, 50), shape: truncStr(b.shape, 50) }))
-  const safeFindings = findings.map(f => ({ ...f, name: truncStr(f.name, 200), type: truncStr(f.type, 50), metal: truncStr(f.metal, 50) }))
+  const safeFindings = findings.map(f => ({ ...f, name: truncStr(f.name, 200), type: truncStr(f.type, 50), metal: truncStr(f.metal, 50), size: truncStr(f.size, 50) }))
 
-  const stashLines: string[] = []
-  if (safeBeads?.length) {
-    stashLines.push(`BEADS:\n${safeBeads.map((b) => `- ${b.name} (${b.colour}, ${b.size || 'size unknown'}, qty: ${b.quantity}${b.shape ? ', ' + b.shape : ''})`).join('\n')}`)
-  }
-  if (safeFindings?.length) {
-    stashLines.push(`FINDINGS:\n${safeFindings.map((f) => `- ${f.name} (${f.type}, ${f.metal}, qty: ${f.quantity})`).join('\n')}`)
-  }
   // Static instructions first (cached across every conversation), then this
   // maker's stash. Automatic caching on the request marks the end of the
   // history, so each turn reads the previous turns — photos included — back
@@ -131,8 +126,10 @@ export async function POST(req: NextRequest) {
   const system: Anthropic.TextBlockParam[] = [
     { type: 'text', text: CODESIGN_SYSTEM_PROMPT, cache_control: CACHE_EPHEMERAL },
   ]
-  if (stashLines.length) {
-    system.push({ type: 'text', text: `The user's stash:\n${stashLines.join('\n\n')}` })
+  // The same listing /api/make sends. A copy here once left out finding sizes
+  // and the [structural] mark, which the length and assembly rules rely on.
+  if (safeBeads.length || safeFindings.length) {
+    system.push({ type: 'text', text: `The user's stash:\n${stashSummaryText(safeBeads, safeFindings)}` })
   }
 
   // A blueprint is the same design JSON /api/make asks for (which allows 4500

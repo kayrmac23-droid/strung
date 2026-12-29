@@ -36,3 +36,10 @@ export function guideFromQuery(search: string): { guide: number; section: number
   const n = Number(q.get('section')) - 1
   return { guide, section: Number.isInteger(n) && n >= 0 && n < guides[guide].sections.length ? n : 0 }
 }
+
+/** The text of one guide section, from an untrusted guide id and section index. */
+export function guideSection(id: unknown, section: unknown): { title: string; heading: string; body: string } | null {
+  const guide = guides.find(g => g.id === id)
+  const found = typeof section === 'number' ? guide?.sections[section] : undefined
+  return guide && found ? { title: guide.title, heading: found.heading, body: found.body } : null
+}

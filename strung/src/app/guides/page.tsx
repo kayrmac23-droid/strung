@@ -45,13 +45,12 @@ export default function GuidesPage() {
   async function ask() {
     if (!aiQ.trim()||aiLoading) return
     setAiLoading(true); setAiA('')
-    const context = `Guide: "${active.title}", section: "${active.sections[section].heading}"`
     const controller = new AbortController()
     streamAbort.current = controller
     try {
       const res = await fetch('/api/advice', {
         method:'POST', signal: controller.signal, headers: await getAuthHeaders({ 'Content-Type':'application/json' }),
-        body: JSON.stringify({ question: aiQ, context }),
+        body: JSON.stringify({ question: aiQ, guide: active.id, section }),
       })
       if (!res.ok) {
         // The question is kept on failure so it can be retried as-is.
