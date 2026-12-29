@@ -38,7 +38,35 @@ export const TECHNIQUE_GLOSSARY = `Technique meanings (use the tag that matches 
 // families (not exact-metal equality) so brass+copper is fine but silver on a
 // brass anchor is a mismatch. The stash metal values are silver, gold_filled,
 // gold, copper, brass, oxidised, other.
-export const METAL_COHESION_RULE = `Metal tone cohesion: the piece's structural findings — jump rings, ear wires, head pins, eye pins, clasps, and wire — must sit in the SAME tone family as the dominant structural anchor (the chandelier finding, connector, hoop, or frame the piece hangs from). Warm family: gold, gold_filled, brass, copper, and antiqued/oxidised brass. Cool family: silver and oxidised/gunmetal silver. Do not pair a cool-tone finding with a warm-tone anchor (e.g. a silver head pin on an antique-brass chandelier connector is a mismatch); choose findings in the anchor's tone family. Warm metals may mingle with each other (brass with copper, gold with brass) — that is not a mismatch. A deliberate warm/cool mix is only allowed for the bohemian style AND must be named as intentional in colourStory. When a needed finding isn't in the anchor's tone, assume it exists in that tone rather than switching family. Do NOT list a qty:0 'not used' finding as a rejected alternative in the materials.`
+export const METAL_COHESION_RULE = `Metal tone cohesion: the piece's structural findings — jump rings, ear wires, head pins, eye pins, clasps, and wire — must sit in the SAME tone family as the dominant structural anchor (the chandelier finding, connector, hoop, or frame the piece hangs from). Warm family: gold, gold_filled, brass, copper, and antiqued/oxidised brass. Cool family: silver and oxidised/gunmetal silver. Do not pair a cool-tone finding with a warm-tone anchor (e.g. a silver head pin on an antique-brass chandelier connector is a mismatch); choose findings in the anchor's tone family. Warm metals may mingle with each other (brass with copper, gold with brass) — that is not a mismatch. A deliberate warm/cool mix is only allowed for the bohemian style AND must be named as intentional in colourStory. When a finding the piece needs isn't in the anchor's tone, choose another anchor or another form rather than switching family. Do NOT list a qty:0 'not used' finding as a rejected alternative in the materials.`
+
+// Basics used to be assumed by default, so a design leaned on findings the
+// maker didn't have even when another form would have used only their own. The
+// stash check still allows an assumed basic (isAssumedBasicFinding), because
+// some requests, like earrings with no ear wires logged, have no other form.
+export const BASIC_FINDINGS_RULE = `Basic findings (jump rings, ear wires, head pins, clasps, plain wire, crimps): use the ones in the stash. If one is missing, choose a form that doesn't need it. Only when the piece the maker wants cannot be made in any form without it may you assume that basic, in the same metal as the rest of the design, and you must name it as missing from the stash in materialsCheck.notes. Nothing else may ever be assumed.`
+
+// Strung's own taste, in every design from Make and Co-design. It is a default
+// and not a constraint: the stash comes first, then what the maker asked for.
+export const HOUSE_STYLE = `HOUSE STYLE — the look to aim for wherever the stash and the maker's request leave room.
+The stash always wins. Never add a bead, finding or metal that is not in the stash to achieve this style. If a form needs a finding the stash doesn't have, pick another form.
+What the maker asks for (piece type, style, metal, mood, or a change to a design) outranks it.
+
+Earrings, one of these forms:
+- Linear drop: 2-4 stacked beads with small spacers or bead caps and one focal bead.
+- Chain dangle: beads spaced along fine chain, often ending in a teardrop.
+- Chandelier: a filigree connector or hoop with 3-7 drops, symmetrical, the longest in the centre.
+- Wrapped hoop: tiny stones wired around a ring, with an optional single briolette.
+
+Necklaces and bracelets, one of these forms:
+- Fine strand: small stones broken up by metal spacers.
+- Quiet strand: one centre focal or pendant on an otherwise quiet strand.
+- Linked stations: beads spaced along chain.
+- Layered set: 2-5 strands at different lengths, only when the stash has enough for all of them. "sequence" describes the longest strand; give each other strand its own steps with its length.
+
+Palette: pick 2-3 of these families per piece, from the colours the stash holds: garnet/wine, teal/turquoise, moss/olive, grey-blue, amber/brown, navy, amethyst, or a muted multicolour run. If the stash holds none of them, work with the colours it has.
+
+Metal: use the stash's own metal, and prefer silver when the stash has the silver findings the piece needs. Antiqued or textured finishes suit the style.`
 
 export const DIFFICULTY_RUBRIC = `Difficulty gating — assign difficulty from the techniques actually used:
 - Beginner: Stringing, Simple Loop, Jump Ring, Crimping, Wrapped Loop, Briolette Wrap
