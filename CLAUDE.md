@@ -82,7 +82,7 @@ Client-side, `getSession()` from `@/lib/authClient` checks auth state before sav
 | `/api/builds/stash` | POST | yes — 401 | Takes a finished build's materials out of the stash, once. 409 if the build isn't finished. See Build Completion & Stash Decrement |
 | `/api/sequence` | POST | **no** | Colour palette + bead sequence JSON. Validates `harmonyType` / `pieceType` against allowlists, sanitises `anchorFamily`, caps `beads` at 100. The model reply is shape-checked by `normaliseSequenceResult()` (`src/lib/sequenceResult.ts`) — 502 if no palette came back |
 | `/api/codesign` | POST | yes — 401 | Streaming co-design chat (Claude). The history is rebuilt by `sanitiseChatMessages()` (`src/lib/chatMessages.ts`): text and inline base64 images only, empty turns dropped, last turn must be the user's |
-| `/api/advice` | POST | yes — 401 | Streaming jewellery advice (Claude) |
+| `/api/advice` | POST | yes — 401 | Streaming jewellery advice (Claude). The Learn page sends the open `guide` id and `section` index; the route looks the text up (`guideSection()` in `src/lib/guideLinks.ts`) and puts it in the system prompt, so the advisor agrees with the guide on screen. An unknown section means no guide, not an error |
 | `/api/identify` | POST | yes — 401 | Vision identification (Claude). Identifies every distinct bead/finding group in one photo and returns `{ beads: [], findings: [] }` with per-item `confidence` (`certain`/`likely`/`unsure`), normalised via `src/lib/stashItems.ts`. There is only this multi mode — the Stash page sends `mode: 'multi'`, but the route ignores the field |
 | `/api/parse-stash` | POST | yes — 401 | Parses a plain-text stash description into `{ beads: [], findings: [] }` for the review flow (Claude) |
 
@@ -125,16 +125,20 @@ Every paid AI route except the public `/api/sequence` checks a per-user rolling-
 Caching is a byte-exact prefix match, so prompts are ordered by how often each part changes: static instructions → the maker's stash → the request. **Never interpolate anything per-request (stash, style, a date) into a cached static block** — it silently turns every read back into a full-price write.
 
 - `/api/make`: `MAKE_SYSTEM` (`src/lib/makePrompt.ts`) is the static rules, example and schema as one cached system block. The user turn is `makeUserContent()`: the stash block (breakpoint), then the request, then on the repair retry the feedback — so the retry and any refine within five minutes read the system prompt and stash from the cache. The retry shows the model the design it is correcting (`retryFeedbackText()`); it used to say "keep everything else the same" without it.
-- `/api/codesign`: the static `CODESIGN_SYSTEM_PROMPT` (breakpoint) then the stash as a second system block, plus top-level `cache_control` so each turn reads the earlier turns, photos included, back from the cache.
+- `/api/codesign`: the static `CODESIGN_SYSTEM_PROMPT` (breakpoint) then the stash as a second system block (`stashSummaryText()`, the same listing `/api/make` sends — don't write a second one), plus top-level `cache_control` so each turn reads the earlier turns, photos included, back from the cache.
 - `/api/advice`, `/api/identify`, `/api/parse-stash`, `/api/sequence` and the image-prompt writer are not cached: their static text is near or under the 512-token minimum, and they are one-shot calls.
 
 `src/lib/richText.ts` is the single HTML escaper and formatter for everything rendered through `dangerouslySetInnerHTML` (the guide body, the advisor answer, the co-design chat bubble). Call `formatRichText(text, PRESET)` with `GUIDE_PROSE`, `ADVISOR_ANSWER` or `CHAT_MESSAGE`. **Escaping runs over the raw text before any markdown replacement** — reversing that order would let markup in the source survive as live HTML. Do not add a fourth local escaper.
 
 ## Shared Design Vocabulary
 
-`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, `HOUSE_STYLE`, `BASIC_FINDINGS_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
+`/api/make` and `/api/codesign` both produce buildable designs, so the parts of their prompts that must agree live in `src/lib/designVocab.ts` rather than in each route: `ALLOWED_TECHNIQUES` (also used to validate `steps[].technique`), the technique glossary, `BUILD_RULES`, the difficulty rubric, the repeating-step rule, the `ASSEMBLY_*` and `SEQUENCE_*` blocks, `COMPONENT_LENGTH_RULE`, `HOUSE_STYLE`, `BASIC_FINDINGS_RULE`, and the `VALID_STYLES` allowlist with its descriptors. Change it there — never inline a copy into a prompt, or the two routes drift.
 
 The Make page imports `VALID_STYLES` / `STYLE_LABELS` / `STYLE_DESCRIPTIONS` from the same module for its style selector, so the UI cannot offer a style the API would reject.
+
+## Build Rules
+
+`BUILD_RULES` in `designVocab.ts` is how Strung builds (gauges, loop and crimp method, pin lengths, which clasp), condensed by hand from the Learn guides and in the cached system prompt of `/api/make` and `/api/codesign`. Its sizes choose between what the maker has; they never outrank the stash. When a guide's figure changes, change it here too: `buildRules.test.ts` pins the shared ones. Nothing in code checks that a design's steps follow these rules.
 
 ## House Style
 

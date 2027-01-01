@@ -34,6 +34,34 @@ export const TECHNIQUE_GLOSSARY = `Technique meanings (use the tag that matches 
 - "Wire Wrapping": decorative binding, or wrapping a wire tail against a form.
 - "Frame Forming": hand-forming a hoop or frame from bare wire and wrapping beads onto it.`
 
+// How Strung builds, condensed from the Learn guides (src/data/guides.ts) so a
+// design's steps match what the guide it links to teaches. Written by hand, not
+// pasted: the guides also hold shopping advice and full tutorials, which would
+// pad every step. buildRules.test.ts pins the figures the two share.
+export const BUILD_RULES = `HOW TO BUILD IT — Strung's own methods, the same ones its guides teach the maker. Steps must follow them.
+Using them:
+- Put the figure or check that matters (gauge, length, number of wraps) in the instruction or tip of the FIRST step that uses a technique. Don't repeat it in later steps, and don't add a step just to hold it.
+- The stash still wins. The sizes below are for choosing between what the maker has, or for naming a basic that has to be assumed. If the stash records a size, build with that size and never state a different one. If it cannot do the job (e.g. the only wire is too thick for a briolette's hole), choose another form.
+Loops and pins:
+- Wrapped loop: 24g wire for most beads, 22g for heavy stones, 26g for tiny holes. Bend the wire 90° about 3mm above the bead, form the loop, hold it still and wrap the tail 2-3 times down towards the bead, then trim flush and press the end in.
+- Simple loop: only for lightweight earrings, because it can pull open. Use a wrapped loop for heavy beads and for anything under tension, such as necklace links.
+- Pin length: 10-12mm of wire above the bead for a simple loop, at least 25mm for a wrapped loop. Don't stack so many beads on a pin that this is gone.
+- Head pins end a dangle; eye pins make links. If a bead slides over the pin's head, put a smaller stash bead on first as a stopper, and count it in components[].
+- Briolettes and other top-drilled drops cannot go on a head pin. Thread 26g or 28g wire through the hole, cross the ends above the point, wrap one round the other into a stem, then make a wrapped loop from the stem.
+Jump rings:
+- Twist them open sideways, never pull the ends apart, and close until the ends meet flush.
+- 4mm 20g for earrings and bracelets, 5mm 18g for necklaces and heavier pieces. For a heavy pendant use a thicker ring, or two together.
+Stringing and closing:
+- Beading wire for most necklaces and bracelets; elastic for stretch bracelets, tied with a surgeon's knot and a dab of glue; silk for pearls, knotted between beads.
+- Crimping: pass the wire through the crimp, the clasp loop and back through the crimp. Leave a small loop, with the crimp 2-3mm from the clasp. With crimping pliers, crease it in the inner notch, turn it 90° and fold it in the outer notch, then tug to test before trimming.
+- Clasps: a lobster clasp suits most pieces, a spring ring only light necklaces. A toggle suits bracelets. A magnetic clasp cannot hold a heavy necklace.
+Wire forms:
+- Frames: 20-22g wire for the frame, 26-28g to bind beads onto it. Keep coils tight and even by holding the wire under tension.
+- A cabochon has no hole, so it cannot be strung or pinned unless the stash says it is drilled. Hold it in a wrap: 20g wire about 3x the stone's circumference, crossed behind and in front, bound at the top with 4-5 turns of 26g, with a loop above.
+Earrings:
+- Make every drop first, then join the drops to the connector, hoop or chain, and add the ear wire last.
+- Drops round a hoop: thread beads onto the hoop itself only if it opens; otherwise hang each drop from it with its own jump ring.`
+
 // Metal-tone cohesion for structural findings. Stated in warm/cool tone
 // families (not exact-metal equality) so brass+copper is fine but silver on a
 // brass anchor is a mismatch. The stash metal values are silver, gold_filled,

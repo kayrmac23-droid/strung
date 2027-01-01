@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { HOUSE_STYLE, BASIC_FINDINGS_RULE, METAL_COHESION_RULE } from '@/lib/designVocab'
+import { HOUSE_STYLE, BUILD_RULES, BASIC_FINDINGS_RULE, METAL_COHESION_RULE } from '@/lib/designVocab'
 import { MAKE_SYSTEM_PROMPT } from '@/lib/makePrompt'
 import { metalConstraint } from '@/lib/metalChoice'
 
@@ -54,6 +54,14 @@ describe('house style', () => {
     expect(HOUSE_STYLE).toContain('Never add a bead, finding or metal that is not in the stash')
     expect(HOUSE_STYLE).toContain('pick another form')
     expect(HOUSE_STYLE).toMatch(/what the maker asks for .* outranks it/i)
+  })
+})
+
+describe('build rules', () => {
+  it('are in the prompts both design tools send', async () => {
+    expect(BUILD_RULES).toBeTruthy()
+    expect(MAKE_SYSTEM_PROMPT).toContain(BUILD_RULES)
+    expect(await codesignPrompt()).toContain(BUILD_RULES)
   })
 })
 
